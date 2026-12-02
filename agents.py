@@ -27,7 +27,7 @@ class Order(NamedTuple):
 
 
 class Asset(Agent):
-    """A primitive revenue source (e.g., a slice of end demand). Its price is exogenous."""
+    """A primitive asset (e.g., a revenue source). Its price is exogenous."""
 
     REVENUE_MULTIPLE = 10.0
     REVENUE_TREND = 0.0
@@ -40,8 +40,6 @@ class Asset(Agent):
         total_shares: float = 100.0,
     ) -> None:
         super().__init__(model)
-        if total_shares <= 0.0:
-            raise ValueError("Assets must issue a positive number of shares.")
         self.revenue = revenue
         self.total_shares = total_shares
 
