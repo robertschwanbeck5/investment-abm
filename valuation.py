@@ -1,17 +1,17 @@
-"""Firm valuation with cross-holdings (Elliott, Golub & Jackson 2014).
+"""Firm values with cross-holdings, following Elliott, Golub & Jackson (2014).
 
-Pure functions on arrays: no agents, no graph, no Mesa. This keeps the math
-testable on its own (e.g., against worked examples from the paper).
+This module is pure array math, with no agents, graph or Mesa, so it can be
+checked on its own.
 
-Notation (n firms):
-    C       cross-holdings, C[i, j] = fraction of firm j held by firm i
-    direct  value of each firm's primitive holdings (cash + asset stakes)
-    V       book value,   V = C V + direct - b   =>  V = (I - C)^-1 (direct - b)
-    v       market value, v_i = (1 - sum_k C[k, i]) * V_i   (outside holders' claim)
-    b       failure costs, b_i = beta_i if firm i is below its threshold
+Notation, for n firms:
+    C       cross-holdings: C[i, j] is the fraction of firm j held by firm i
+    direct  each firm's cash plus the value of its asset stakes
+    b       failure costs: b_i is charged only while firm i has failed
+    V       book value: V = C V + direct - b, so V = (I - C)^-1 (direct - b)
+    v       market value: v_i = (1 - sum_k C[k, i]) V_i, the outside holders' part
 
-Sum of v equals sum of (direct - b): cross-holdings inflate book values but
-not the economy's underlying wealth. Sum of V / sum of v measures that inflation.
+The sum of v equals the sum of (direct - b): cross-holdings inflate book
+values but not the economy's underlying wealth.
 """
 
 from __future__ import annotations
@@ -23,15 +23,17 @@ import numpy as np
 
 @dataclass(frozen=True)
 class Valuation:
+    """Firm values from one solve, in the ownership graph's firm order."""
+
     book: np.ndarray  # V
     market: np.ndarray  # v
-    price: np.ndarray  # V / total shares (a share carries a pro-rata claim on V)
-    failed: np.ndarray  # bool
+    price: np.ndarray  # V per share
+    failed: np.ndarray  # True where a firm is below its failure threshold
 
     @property
     def inflation(self) -> float:
-        total_market = self.market.sum()
-        return float(self.book.sum() / total_market) if total_market else float("nan")
+        """Return total book value divided by total market value."""
+        return float(self.book.sum() / self.market.sum())
 
 
 def solve_values(
@@ -42,32 +44,31 @@ def solve_values(
     thresholds: np.ndarray | None = None,
     failure_costs: np.ndarray | None = None,
 ) -> Valuation:
-    """Solve book and market values, applying EGJ failure costs if thresholds are given.
+    """Solve firm values, applying failures when thresholds are given.
 
-    Failures are found with EGJ's iterative algorithm: start with no failures,
-    solve, mark firms whose market value is below threshold, charge their
-    failure costs, and repeat until no new firm fails. Each round is one
-    "wave" of the cascade; the final failed set is the best-case equilibrium.
+    Failures follow EGJ's algorithm: solve with no failures, mark the firms
+    whose market value is below their threshold, charge their failure costs,
+    and repeat until no new firm fails. Each round is one wave of a cascade.
+
+    Args:
+        C: Cross-holdings matrix. Every firm must keep some outside holders
+            (each column sums to less than 1), so that ``I - C`` is invertible.
+        direct: Each firm's cash plus the value of its asset stakes.
+        total_shares: Shares issued by each firm.
+        thresholds: Market value below which each firm fails, or None to turn
+            failures off.
+        failure_costs: Value each firm loses once it fails. Required when
+            ``thresholds`` is given.
+
+    Returns:
+        The firms' book and market values, share prices and failures.
     """
     n = len(direct)
-    if n == 0:
-        empty = np.zeros(0)
-        return Valuation(empty, empty, empty, np.zeros(0, dtype=bool))
-
     outside_fraction = 1.0 - C.sum(axis=0)
-    if (outside_fraction <= 0.0).any():
-        bad = np.flatnonzero(outside_fraction <= 0.0).tolist()
-        raise ValueError(
-            f"Firms at indices {bad} have no outside shareholders; "
-            "every firm must keep an external ownership stake."
-        )
-    # Column sums < 1 imply spectral radius < 1, so I - C is invertible.
-
-    A = np.eye(n) - C
-    costs = np.zeros(n) if failure_costs is None else np.asarray(failure_costs)
     failed = np.zeros(n, dtype=bool)
     while True:
-        book = np.linalg.solve(A, direct - costs * failed)
+        costs = 0.0 if failure_costs is None else failure_costs * failed
+        book = np.linalg.solve(np.eye(n) - C, direct - costs)
         market = outside_fraction * book
         if thresholds is None:
             break

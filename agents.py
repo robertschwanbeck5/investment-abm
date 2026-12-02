@@ -1,37 +1,33 @@
-"""Agents: own state and decision rules only.
+"""Agents: assets and firms.
 
-Rule of thumb: an agent method may change only that agent's own attributes.
-Anything that changes two parties at once (a trade, a dividend, an issuance,
-a default) is a method on the model, which calls the ownership graph. Agents
-read relationships through ``self.model.graph`` and prices through
-``self.model.valuation``; they decide by returning an ``Order``.
+An agent method changes only that agent's own attributes. Anything that
+changes two parties at once, such as a trade or a revenue payment, is a method
+on the model. Agents read holdings from ``self.model.graph`` and firm values
+from ``self.model.valuation``.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING
 
 from mesa import Agent
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
     from model import Economy
 
 
-class Order(NamedTuple):
-    buyer: object
-    seller: object
-    issuer: Asset | Firm
-    quantity: float
-
-
 class Asset(Agent):
-    """A primitive asset (e.g., a revenue source). Its price is exogenous."""
+    """A primitive asset, such as a revenue source. Its value is exogenous.
 
-    REVENUE_MULTIPLE = 10.0
-    REVENUE_TREND = 0.0
-    REVENUE_VOLATILITY = 0.01
+    Args:
+        model: The economy the asset belongs to.
+        revenue: Revenue the whole asset generates each step.
+        total_shares: Shares the asset has issued.
+    """
+
+    REVENUE_MULTIPLE = 10.0  # asset value per unit of revenue
+    REVENUE_TREND = 0.0  # on average, revenue grows by e^REVENUE_TREND per step
+    REVENUE_VOLATILITY = 0.01  # standard deviation of log revenue growth per step
 
     def __init__(
         self,
@@ -45,24 +41,17 @@ class Asset(Agent):
 
     @property
     def value(self) -> float:
+        """Return the value of the whole asset."""
         return self.REVENUE_MULTIPLE * self.revenue
 
     @property
     def share_price(self) -> float:
+        """Return the value of one share."""
         return self.value / self.total_shares
 
-    @property
-    def held_shares(self) -> float:
-        """Shares held by firms."""
-        return self.model.graph.held_shares(self)
-
-    @property
-    def available_shares(self) -> float:
-        """Shares held by outside investors."""
-        return self.model.graph.outside_shares(self)
-
     def step(self) -> None:
-        """Evolve revenue (own state only; the model pays it out)."""
+        """Multiply revenue by a random lognormal growth factor."""
+        # Subtracting half the variance makes the factor's mean e^REVENUE_TREND.
         self.revenue *= self.model.rng.lognormal(
             mean=self.REVENUE_TREND - 0.5 * self.REVENUE_VOLATILITY**2,
             sigma=self.REVENUE_VOLATILITY,
@@ -70,7 +59,13 @@ class Asset(Agent):
 
 
 class Firm(Agent):
-    """A firm holding cash, asset stakes and stakes in other firms."""
+    """A firm that holds cash, asset stakes and stakes in other firms.
+
+    Args:
+        model: The economy the firm belongs to.
+        cash: Starting cash.
+        total_shares: Shares the firm has issued.
+    """
 
     def __init__(
         self,
@@ -79,81 +74,40 @@ class Firm(Agent):
         total_shares: float = 100.0,
     ) -> None:
         super().__init__(model)
-        if total_shares <= 0.0:
-            raise ValueError("Firms must issue a positive number of shares.")
         self.cash = cash
         self.total_shares = total_shares
 
-    # ---- valuation reads (as of the model's last revalue()) ----
-    @property
-    def _index(self) -> int:
-        return self.model.graph.firm_index[self]
-
-    @property
-    def value(self) -> float:
-        """Book value V_i: cash + asset stakes + claims on other firms."""
-        return float(self.model.valuation.book[self._index])
-
-    @property
-    def market_value(self) -> float:
-        """Market value v_i: the part of V_i owned by outside investors."""
-        return float(self.model.valuation.market[self._index])
-
     @property
     def share_price(self) -> float:
-        return float(self.model.valuation.price[self._index])
+        """Return book value per share, as of the model's last revaluation."""
+        return float(self.model.valuation.price[self.model.graph.firm_index[self]])
 
-    @property
-    def failed(self) -> bool:
-        return bool(self.model.valuation.failed[self._index])
+    def step(self) -> None:
+        """Make one random trade with outside investors.
 
-    # ---- relationship reads ----
-    @property
-    def held_shares(self) -> float:
-        """This firm's shares held by other firms."""
-        return self.model.graph.held_shares(self)
-
-    @property
-    def available_shares(self) -> float:
-        """This firm's shares held by outside investors."""
-        return self.model.graph.outside_shares(self)
-
-    # ---- decisions ----
-    def choose_order(self) -> Order | None:
-        """Zero-intelligence baseline: a random feasible trade with outside investors."""
-        model, graph, outside = self.model, self.model.graph, self.model.outside
-        buyable_assets = [a for a in model.assets if graph.outside_shares(a) > 0.0]
+        This is a zero-intelligence baseline. The firm picks at random among
+        the kinds of trade it can make (buy or sell, an asset or a firm), then
+        picks a random issuer of that kind and trades ``trade_size`` shares.
+        """
+        model, graph = self.model, self.model.graph
+        held = [issuer for issuer, _ in graph.holdings(self)]
         buyable_firms = [
             f
             for f in model.firms
             if f is not self and graph.outside_shares(f) > model.min_outside_shares
         ]
-        owned_assets = [a for a, _ in graph.holdings(self, "asset")]
-        owned_firms = [f for f, _ in graph.holdings(self, "firm")]
-
         options = [
-            (side, candidates)
-            for side, candidates in (
-                ("buy", buyable_assets),
-                ("sell", owned_assets),
-                ("buy", buyable_firms),
-                ("sell", owned_firms),
-            )
-            if candidates
+            ("buy", [a for a in model.assets if graph.outside_shares(a) > 0.0]),
+            ("sell", [issuer for issuer in held if isinstance(issuer, Asset)]),
+            ("buy", buyable_firms),
+            ("sell", [issuer for issuer in held if isinstance(issuer, Firm)]),
         ]
+        options = [(side, issuers) for side, issuers in options if issuers]
         if not options:
-            return None
-        side, candidates = self.random.choice(options)
-        issuer = self.choose_partner(candidates)
+            return
+        side, issuers = self.random.choice(options)
+        issuer = self.random.choice(issuers)
         if side == "buy":
-            return Order(self, outside, issuer, model.trade_size)
-        return Order(outside, self, issuer, model.trade_size)
-
-    def choose_partner(self, candidates: Sequence[Asset | Firm]) -> Asset | Firm:
-        """Partner selection hook (homophily, return-chasing, ...). Uniform for now."""
-        return self.random.choice(candidates)
-
-    def step(self) -> None:
-        order = self.choose_order()
-        if order is not None:
-            self.model.execute_trade(order)
+            model.execute_trade(self, model.outside, issuer, model.trade_size)
+        else:
+            model.execute_trade(model.outside, self, issuer, model.trade_size)

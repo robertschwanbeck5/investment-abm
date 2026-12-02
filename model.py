@@ -1,37 +1,29 @@
-"""The Economy: owns the schedule and every multi-party operation."""
+"""The economy: the model's schedule and every operation involving two parties."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import NamedTuple
 
 import numpy as np
 from mesa import Model
 from mesa.datacollection import DataCollector
 
-from agents import Asset, Firm, Order
+from agents import Asset, Firm
 from graph import OutsideInvestors, OwnershipGraph
-from valuation import Valuation, solve_values
-
-
-class Trade(NamedTuple):
-    step: int
-    buyer: object
-    seller: object
-    issuer: Asset | Firm
-    quantity: float
-    price: float
+from valuation import solve_values
 
 
 class Economy(Model):
-    """Assets, firms, outside investors, and the ownership graph linking them.
+    """Assets, firms, outside investors and the ownership graph linking them.
 
-    Each step:
-      1. assets evolve revenue
-      2. revenue is paid to holders (firms and outside investors)
-      3. revalue: prices are posted for the period
-      4. firms trade, in random order, at posted prices
-      5. revalue again and collect data
+    Args:
+        num_assets: Number of assets.
+        num_firms: Number of firms.
+        initial_cash: Starting cash of each firm.
+        trade_size: Shares a firm tries to buy or sell in each trade.
+        min_outside_shares: Shares of each firm that outside investors always
+            keep. Must be positive, so that firm values can be solved.
+        seed: Random seed.
     """
 
     def __init__(
@@ -42,25 +34,21 @@ class Economy(Model):
         initial_cash: float = 1000.0,
         trade_size: float = 1.0,
         min_outside_shares: float = 1.0,
-        failure_threshold: float | None = None,
-        failure_cost: float = 0.0,
         seed: int | None = None,
     ) -> None:
         super().__init__(rng=seed)
         self.trade_size = trade_size
         self.min_outside_shares = min_outside_shares
         self.outside = OutsideInvestors()
-        assets = [Asset(self) for _ in range(num_assets)]
-        firms = [Firm(self, cash=initial_cash) for _ in range(num_firms)]
-        self.graph = OwnershipGraph(assets, firms, self.outside)
-        self.trades: list[Trade] = []
-        self.step_count = 0
-
+        self.graph = OwnershipGraph(
+            [Asset(self) for _ in range(num_assets)],
+            [Firm(self, cash=initial_cash) for _ in range(num_firms)],
+            self.outside,
+        )
+        # The failure rule is off until calibrate_failures() sets these.
         self.thresholds: np.ndarray | None = None
         self.failure_costs: np.ndarray | None = None
         self.revalue()
-        if failure_threshold is not None:
-            self.calibrate_failures(failure_threshold, failure_cost)
 
         self.datacollector = DataCollector(
             model_reporters={
@@ -70,110 +58,108 @@ class Economy(Model):
                 "integration": lambda m: m.graph.cross_holdings().sum(axis=0).mean(),
                 "circularity": lambda m: m.graph.circularity(),
                 "failures": lambda m: int(m.valuation.failed.sum()),
-                "outside_cash": lambda m: m.outside.cash,
-            },
-            agenttype_reporters={
-                Firm: {"cash": "cash", "value": "value", "price": "share_price"}
-            },
+            }
         )
         self.datacollector.collect(self)
 
     @property
     def assets(self) -> tuple[Asset, ...]:
+        """Return all assets, in the ownership graph's order."""
         return self.graph.assets
 
     @property
     def firms(self) -> tuple[Firm, ...]:
+        """Return all firms, in the ownership graph's order."""
         return self.graph.firms
 
-    # ------------------------------------------------------------------ step
     def step(self) -> None:
-        self.step_count += 1
-        self.agents.select(agent_type=Asset).do("step")
+        """Advance the economy by one step.
+
+        1. Assets update their revenue.
+        2. Revenue is paid to the assets' holders.
+        3. Firms are revalued, which posts share prices for the step.
+        4. Firms trade, in random order, at the posted prices.
+        5. Firms are revalued again and data is collected.
+        """
+        self.agents_by_type[Asset].do("step")
         self.distribute_revenue()
         self.revalue()
-        self.agents.select(agent_type=Firm).shuffle_do("step")
+        self.agents_by_type[Firm].shuffle_do("step")
         self.revalue()
         self.datacollector.collect(self)
 
-    # ----------------------------------------------------------- operations
     def distribute_revenue(self) -> None:
-        """Pay each asset's revenue to its holders pro rata."""
+        """Pay each asset's revenue to its holders in proportion to their shares."""
         for asset in self.assets:
             per_share = asset.revenue / asset.total_shares
             for holder, shares in self.graph.holders(asset):
                 holder.cash += per_share * shares
             self.outside.cash += per_share * self.graph.outside_shares(asset)
 
-    def revalue(self) -> Valuation:
-        """Recompute (and cache) firm values from cash, asset stakes and cross-holdings."""
+    def revalue(self) -> None:
+        """Solve firm values and store them in ``self.valuation``."""
         asset_values = np.array([asset.value for asset in self.assets])
-        direct = np.array([firm.cash for firm in self.firms])
-        direct = direct + self.graph.asset_holdings() @ asset_values
+        cash = np.array([firm.cash for firm in self.firms])
         self.valuation = solve_values(
             self.graph.cross_holdings(),
-            direct,
+            cash + self.graph.asset_holdings() @ asset_values,
             np.array([firm.total_shares for firm in self.firms]),
             thresholds=self.thresholds,
             failure_costs=self.failure_costs,
         )
-        return self.valuation
 
-    def price(self, issuer: Asset | Firm) -> float:
-        if self.graph.kind(issuer) == "asset":
-            return issuer.share_price
-        return float(self.valuation.price[self.graph.firm_index[issuer]])
+    def execute_trade(
+        self,
+        buyer: Firm | OutsideInvestors,
+        seller: Firm | OutsideInvestors,
+        issuer: Asset | Firm,
+        quantity: float,
+    ) -> None:
+        """Trade shares of ``issuer`` at its posted price.
 
-    def execute_trade(self, order: Order) -> float:
-        """Settle an order at the posted price; return the quantity actually traded.
+        The quantity is cut so that the seller sells only what it holds,
+        outside investors keep ``min_outside_shares`` of every firm, and a
+        buying firm spends only the cash it has. Shares with a price of zero
+        or less (possible after failure costs) do not trade.
 
-        Market rules live here (not in the graph): the seller can only sell what
-        it holds, outside investors keep a minimum float in every firm, a firm
-        buyer can only spend the cash it has, and shares with a non-positive
-        price (possible after failure costs) do not trade.
+        Args:
+            buyer: The buying firm, or outside investors.
+            seller: The selling firm, or outside investors.
+            issuer: The asset or firm whose shares are traded.
+            quantity: Shares the buyer wants.
         """
-        buyer, seller, issuer, quantity = order
-        if buyer is seller or quantity <= 0.0:
-            return 0.0
-        if issuer is buyer or issuer is seller:
-            raise ValueError("Buybacks and primary issuance are not modeled yet.")
-
+        price = issuer.share_price
+        if price <= 0.0:
+            return
         quantity = min(quantity, self.graph.shares(seller, issuer))
-        if seller is self.outside and self.graph.kind(issuer) == "firm":
+        if seller is self.outside and isinstance(issuer, Firm):
             quantity = min(
                 quantity, self.graph.outside_shares(issuer) - self.min_outside_shares
             )
-        price = self.price(issuer)
-        if price <= 0.0:
-            return 0.0
         if buyer is not self.outside:
             quantity = min(quantity, buyer.cash / price)
         if quantity <= 0.0:
-            return 0.0
-
-        cost = quantity * price
-        buyer.cash -= cost
-        seller.cash += cost
+            return
+        buyer.cash -= quantity * price
+        seller.cash += quantity * price
         self.graph.move_shares(issuer, seller, buyer, quantity)
-        self.trades.append(Trade(self.step_count, buyer, seller, issuer, quantity, price))
-        return quantity
 
     def calibrate_failures(self, threshold: float, cost: float) -> None:
-        """EGJ-style failure rule, calibrated to current values.
+        """Turn on the failure rule, calibrated to current firm values.
 
-        A firm fails when its market value drops below ``threshold`` x its current
-        market value, and loses ``cost`` x its current book value when it does.
-        Call after a burn-in period, right before a shock experiment.
+        Call it after a burn-in period, just before a shock.
+
+        Args:
+            threshold: A firm fails when its market value falls below this
+                share of its current market value.
+            cost: A firm that fails loses this share of its current book value.
         """
-        valuation = self.revalue()
-        self.thresholds = threshold * valuation.market
-        self.failure_costs = cost * valuation.book
+        self.thresholds = threshold * self.valuation.market
+        self.failure_costs = cost * self.valuation.book
         self.revalue()
 
-    def shock_revenue(
-        self, factor: float, assets: Iterable[Asset] | None = None
-    ) -> Valuation:
-        """Demand shortfall: scale revenue of ``assets`` (default: all), then revalue."""
-        for asset in self.assets if assets is None else assets:
+    def shock_revenue(self, factor: float, assets: Iterable[Asset]) -> None:
+        """Multiply the revenue of ``assets`` by ``factor``, then revalue firms."""
+        for asset in assets:
             asset.revenue *= factor
-        return self.revalue()
+        self.revalue()
