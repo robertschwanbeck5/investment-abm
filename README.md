@@ -12,6 +12,8 @@ Jackson (2014), "Financial Networks and Contagion".
 | `model.py`     | `Economy`: the schedule and every operation that touches two parties     |
 | `graph.py`     | `OwnershipGraph`: who holds which shares (the single source of truth)    |
 | `valuation.py` | `solve_values`: pure array math for book and market values and failures  |
+| `app.py`       | Interactive Solara dashboard (see [Dashboard](#dashboard))               |
+| `main.py`      | Runs the model for 100 steps and prints the results                      |
 
 An agent method changes only that agent's own attributes. Anything that changes
 two parties at once (a trade, a revenue payment) is a method on `Economy`.
@@ -155,3 +157,30 @@ price.
 ```bash
 python main.py
 ```
+
+## Dashboard
+
+```bash
+solara run app.py
+```
+
+This opens a Mesa dashboard in the browser. The sidebar has play, step and
+reset controls and the model parameters (they take effect on Reset).
+
+Page 0 shows the model as it runs:
+
+- **Ownership network**: firms (circles) on an inner ring and assets (squares)
+  on an outer ring. Node area tracks value, line width the share of the issuer
+  held, and failed firms turn red.
+- **Firm book value by source**: each firm's cash, asset stakes and stakes in
+  other firms, with any failure cost shown below zero.
+- **Economy over time**: total book and market value, inflation, integration
+  and circularity, and the number of failed firms.
+- **Revenue shock**: the first shock turns on failures, calibrated to firms'
+  values at that moment, then cuts the revenue of assets A0 onward. Firms hold
+  mostly cash, so failures need a threshold close to 1 (the default is 0.98).
+
+Page 1 has the same firm numbers as a table.
+
+Solara's hot reload can't re-import NumPy, so after editing the code, stop and
+restart `solara run` instead of relying on the reload.
