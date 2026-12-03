@@ -1,21 +1,21 @@
-"""Run the economy without the dashboard and print the collected data."""
+"""Run the economy once without the dashboard and print the collected data."""
 
 from __future__ import annotations
 
 from model import Economy
 
 
-def main(steps: int = 100, seed: int = 42) -> None:
-    """Run the economy and print the economy-wide data for the last five steps.
+def main(k: float = 0.5, seed: int = 42) -> None:
+    """Run the economy and print the start, the end of investment, and the shock.
 
     Args:
-        steps: Number of steps to run.
+        k: Share of each investment the investee spends back on the investor.
         seed: Random seed.
     """
-    economy = Economy(seed=seed)
-    for _ in range(steps):
-        economy.step()
-    print(economy.datacollector.get_model_vars_dataframe().tail().to_string())
+    economy = Economy(k=k, seed=seed)
+    economy.run_model()
+    data = economy.datacollector.get_model_vars_dataframe()
+    print(data.iloc[[0, -2, -1]].to_string())
 
 
 if __name__ == "__main__":

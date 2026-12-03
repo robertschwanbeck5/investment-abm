@@ -1,9 +1,8 @@
-"""Agents: assets and firms.
+"""Firms, the model's only agents.
 
 An agent method changes only that agent's own attributes. Anything that
-changes two parties at once, such as a trade or a revenue payment, is a method
-on the model. Agents read holdings from ``self.model.graph`` and firm values
-from ``self.model.valuation``.
+changes two firms at once, such as an investment or a purchase, is a method on
+the model. Firms read their values from ``self.model.valuation``.
 """
 
 from __future__ import annotations
@@ -16,98 +15,67 @@ if TYPE_CHECKING:
     from model import Economy
 
 
-class Asset(Agent):
-    """A primitive asset, such as a revenue source. Its value is exogenous.
-
-    Args:
-        model: The economy the asset belongs to.
-        revenue: Revenue the whole asset generates each step.
-        total_shares: Shares the asset has issued.
-    """
-
-    REVENUE_MULTIPLE = 10.0  # asset value per unit of revenue
-    REVENUE_TREND = 0.0  # on average, revenue grows by e^REVENUE_TREND per step
-    REVENUE_VOLATILITY = 0.01  # standard deviation of log revenue growth per step
-
-    def __init__(
-        self,
-        model: Economy,
-        revenue: float = 100.0,
-        total_shares: float = 100.0,
-    ) -> None:
-        super().__init__(model)
-        self.revenue = revenue
-        self.total_shares = total_shares
-
-    @property
-    def value(self) -> float:
-        """Return the value of the whole asset."""
-        return self.REVENUE_MULTIPLE * self.revenue
-
-    @property
-    def share_price(self) -> float:
-        """Return the value of one share."""
-        return self.value / self.total_shares
-
-    def step(self) -> None:
-        """Multiply revenue by a random lognormal growth factor."""
-        # Subtracting half the variance makes the factor's mean e^REVENUE_TREND.
-        self.revenue *= self.model.rng.lognormal(
-            mean=self.REVENUE_TREND - 0.5 * self.REVENUE_VOLATILITY**2,
-            sigma=self.REVENUE_VOLATILITY,
-        )
-
-
 class Firm(Agent):
-    """A firm that holds cash, asset stakes and stakes in other firms.
+    """An AI firm with end-user revenue, cash and stakes in other firms.
 
     Args:
         model: The economy the firm belongs to.
+        index: The firm's row and column in the model's matrices.
+        end_user_revenue: Revenue per step from end users, outside the network.
         cash: Starting cash.
-        total_shares: Shares the firm has issued.
+        total_shares: Shares issued. Outside investors hold all of them at
+            the start.
     """
 
     def __init__(
         self,
         model: Economy,
-        cash: float = 1000.0,
+        index: int,
+        end_user_revenue: float,
+        cash: float,
         total_shares: float = 100.0,
     ) -> None:
         super().__init__(model)
+        self.index = index
+        self.end_user_revenue = end_user_revenue
         self.cash = cash
         self.total_shares = total_shares
+        self.shocked = False
+
+    @property
+    def circular_revenue(self) -> float:
+        """Return the revenue per step other firms have committed to pay.
+
+        This is the total ``per_step`` on the firm's incoming commitment edges.
+        """
+        return float(self.model.commitments.in_degree(self, weight="per_step"))
+
+    @property
+    def book_value(self) -> float:
+        return float(self.model.valuation.book[self.index])
 
     @property
     def share_price(self) -> float:
-        """Return book value per share, as of the model's last revaluation."""
-        return float(self.model.valuation.price[self.model.graph.firm_index[self]])
+        return float(self.model.valuation.price[self.index])
+
+    @property
+    def failed(self) -> bool:
+        return bool(self.model.valuation.failed[self.index])
+
+    def shock(self, size: float) -> None:
+        """Lose ``size`` (a share, 0 to 1) of end-user revenue."""
+        self.end_user_revenue *= 1.0 - size
+        self.shocked = True
 
     def step(self) -> None:
-        """Make one random trade with outside investors.
+        """Maybe invest in a randomly chosen other firm.
 
-        This is a zero-intelligence baseline. The firm picks at random among
-        the kinds of trade it can make (buy or sell, an asset or a firm), then
-        picks a random issuer of that kind and trades ``trade_size`` shares.
+        This is the simplest rule from the proposal. With probability
+        ``invest_prob`` the firm invests ``invest_share`` of its cash in a
+        random other firm.
         """
-        model, graph = self.model, self.model.graph
-        held = [issuer for issuer, _ in graph.holdings(self)]
-        buyable_firms = [
-            f
-            for f in model.firms
-            if f is not self and graph.outside_shares(f) > model.min_outside_shares
-        ]
-        options = [
-            ("buy", [a for a in model.assets if graph.outside_shares(a) > 0.0]),
-            ("sell", [issuer for issuer in held if isinstance(issuer, Asset)]),
-            ("buy", buyable_firms),
-            ("sell", [issuer for issuer in held if isinstance(issuer, Firm)]),
-        ]
-        options = [(side, issuers) for side, issuers in options if issuers]
-        if not options:
+        model = self.model
+        if self.random.random() >= model.invest_prob:
             return
-        side, issuers = self.random.choice(options)
-        issuer = self.random.choice(issuers)
-        if side == "buy":
-            model.execute_trade(self, model.outside, issuer, model.trade_size)
-        else:
-            model.execute_trade(model.outside, self, issuer, model.trade_size)
+        target = self.random.choice([firm for firm in model.firms if firm is not self])
+        model.invest(self, target, model.invest_share * self.cash)

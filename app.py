@@ -1,13 +1,12 @@
 """Interactive dashboard for the economy, built on Mesa's SolaraViz.
 
-Run it with ``solara run app.py``. Page 0 shows the model as it runs: the
-ownership network, each firm's book value by source, economy-wide measures
-over time, and a panel for revenue shocks. Page 1 lists the firms in a table.
+Run it with ``solara run app.py``. Page 0 shows a run as it goes: its phase,
+the network of stakes and purchase commitments, each firm's value by source
+and economy-wide measures over time. Page 1 lists the firms in a table.
 """
 
 from __future__ import annotations
 
-import matplotlib as mpl
 import networkx as nx
 import numpy as np
 import pandas as pd
@@ -16,163 +15,143 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
 from mesa.visualization import Slider, SolaraViz
-from mesa.visualization.utils import force_update, update_counter
+from mesa.visualization.utils import update_counter
 
-from agents import Asset
-from model import Economy
-
-# Series colors in a fixed order, plus a red reserved for failures.
-BLUE, ORANGE, GREEN, RED = "#2a78d6", "#eb6834", "#1baf7a", "#d03b3b"
-TEXT, MUTED = "#52514e", "#898781"
-
-# One chart style for every figure: light gridlines, no top or right spines,
-# left-aligned titles and no legend frames.
-mpl.rcParams.update(
-    {
-        "figure.figsize": (6.4, 4.8),
-        "figure.constrained_layout.use": True,
-        "axes.spines.top": False,
-        "axes.spines.right": False,
-        "axes.edgecolor": "#c3c2b7",
-        "axes.grid": True,
-        "axes.grid.axis": "y",
-        "axes.axisbelow": True,
-        "axes.titlelocation": "left",
-        "axes.titlesize": 10,
-        "axes.labelcolor": TEXT,
-        "grid.color": "#e1e0d9",
-        "grid.linewidth": 0.5,
-        "xtick.color": MUTED,
-        "ytick.color": MUTED,
-        "xtick.labelcolor": TEXT,
-        "ytick.labelcolor": TEXT,
-        "xtick.labelsize": 8,
-        "ytick.labelsize": 8,
-        "legend.frameon": False,
-        "legend.fontsize": 7,
-        "lines.linewidth": 1.5,
-    }
-)
+from model import MULTIPLE, Economy
+from style import BLUE, GREEN, MUTED, ORANGE, RED, TEXT, VIOLET
 
 
 def firm_table(model: Economy) -> pd.DataFrame:
     """Return one row per firm with its values and the sources of its book value.
 
-    Book value is cash plus asset stakes plus stakes in other firms, minus any
-    failure cost.
+    Book value is cash, plus the value of end-user and circular revenue, plus
+    stakes in other firms, minus losses from failures.
     """
-    valuation, graph = model.valuation, model.graph
-    asset_values = np.array([asset.value for asset in model.assets])
-    failure_cost = (
-        0.0 if model.failure_costs is None else model.failure_costs * valuation.failed
-    )
+    valuation = model.valuation
+    stakes = model.cross_holdings() @ valuation.book
     return pd.DataFrame(
         {
             "Book": valuation.book,
             "Market": valuation.market,
-            "Price": valuation.price,
             "Cash": [firm.cash for firm in model.firms],
-            "Asset stakes": graph.asset_holdings() @ asset_values,
-            "Stakes in firms": graph.cross_holdings() @ valuation.book,
-            "Failure cost": failure_cost,
-            "Held by firms %": 100 * graph.cross_holdings().sum(axis=0),
+            "End-user revenue value": [
+                MULTIPLE * firm.end_user_revenue for firm in model.firms
+            ],
+            "Circular revenue value": [
+                MULTIPLE * firm.circular_revenue for firm in model.firms
+            ],
+            "Stakes in firms": stakes,
+            # Clipped at 0 to drop rounding noise when no firm has failed.
+            "Failure losses": np.clip(model.own_values + stakes - valuation.book, 0, None),
+            "Shocked": [firm.shocked for firm in model.firms],
             "Failed": valuation.failed,
         },
-        index=[f"F{i}" for i in range(len(model.firms))],
+        index=[f"F{firm.index}" for firm in model.firms],
     )
 
 
 @solara.component
-def OwnershipNetwork(model: Economy) -> None:
-    """Draw firms on an inner ring and assets on an outer ring, linked by holdings.
+def RunStatus(model: Economy) -> None:
+    """Say which phase the run is in, and what the shock did."""
+    update_counter.get()
+    if model.running:
+        text = (
+            f"**Investment phase**, step {model.steps} of {model.invest_steps}, "
+            f"with k = {model.k:g}. The shock hits at step {model.invest_steps + 1}."
+        )
+    else:
+        hit = ", ".join(f"F{firm.index}" for firm in model.firms if firm.shocked)
+        failed = int(model.valuation.failed.sum())
+        contagion = sum(firm.failed and not firm.shocked for firm in model.firms)
+        outcome = (
+            f"{failed} of {len(model.firms)} firms failed, {contagion} of them "
+            f"not hit by the shock, in {model.valuation.waves} waves"
+            if failed
+            else "No firm failed"
+        )
+        text = f"**Shock** at step {model.steps} hit {hit}. {outcome}. The run is over."
+    with solara.Card("Run", margin=0):
+        solara.Markdown(text)
 
-    Node area shows value, and line width shows the share of the issuer held.
-    Nodes keep their positions from step to step.
+
+@solara.component
+def Network(model: Economy) -> None:
+    """Draw firms on a ring, with their stakes and purchase commitments.
+
+    A stake points from the investor to the firm it holds. A purchase
+    commitment points from the buyer to the seller, so a circular deal shows
+    as a loop between two firms.
     """
     update_counter.get()
-    graph, valuation = model.graph, model.valuation
-    firms, assets = list(model.firms), list(model.assets)
-    pos = nx.shell_layout(graph.g, nlist=[firms, assets])
-    firm_sizes = np.clip(300 * valuation.book / valuation.book.mean(), 60, 1200)
-    # An asset at its starting value of 1,000 gets area 160.
-    asset_sizes = np.clip([0.16 * asset.value for asset in assets], 15, 600)
-    asset_edges = [(u, v) for u, v in graph.g.edges if isinstance(v, Asset)]
-    firm_edges = [(u, v) for u, v in graph.g.edges if not isinstance(v, Asset)]
-
-    def widths(edges: list) -> list[float]:
-        return [0.4 + 8 * graph.shares(u, v) / v.total_shares for u, v in edges]
+    firms = list(model.firms)
+    book = model.valuation.book
+    pos = nx.circular_layout(firms)
+    sizes = np.clip(300 * book / book.mean(), 60, 1200)
+    held = model.cross_holdings()
+    stakes = list(model.ownership.edges)
+    # One line per buyer -> seller pair, however many deals it has.
+    purchases = model.purchases()
+    buys = [(firms[j], firms[i]) for i, j in zip(*purchases.nonzero())]
+    per_step = purchases[purchases > 0]
+    # Arrowheads stop at the edge of each node, so they need every node's size.
+    common = {
+        "nodelist": firms,
+        "node_size": sizes,
+        "arrowsize": 8,
+        "connectionstyle": "arc3,rad=0.15",
+    }
 
     fig = Figure()
     ax = fig.subplots()
     ax.set_axis_off()
     ax.set_aspect("equal")
-    ax.set_title("Ownership network")
+    ax.set_title("Stakes and purchase commitments")
     nx.draw_networkx_edges(
-        graph.g,
+        model.ownership,
         pos,
-        edgelist=asset_edges,
-        width=widths(asset_edges),
-        edge_color=ORANGE,
-        alpha=0.35,
-        arrows=False,
+        edgelist=stakes,
+        width=[0.4 + 8 * held[u.index, v.index] for u, v in stakes],
+        edge_color=VIOLET,
         ax=ax,
+        **common,
     )
-    # Arrowheads stop at the edge of each node, so they need every node's size.
     nx.draw_networkx_edges(
-        graph.g,
+        model.ownership,
         pos,
-        edgelist=firm_edges,
-        width=widths(firm_edges),
+        edgelist=buys,
+        width=list(0.5 + 2.5 * per_step / per_step.max()) if buys else 1.0,
         edge_color=GREEN,
-        arrows=True,
-        arrowsize=8,
-        connectionstyle="arc3,rad=0.2",
-        nodelist=[*firms, *assets],
-        node_size=[*firm_sizes, *asset_sizes],
+        style="dashed",
         ax=ax,
+        **common,
     )
     nx.draw_networkx_nodes(
-        graph.g,
-        pos,
-        nodelist=assets,
-        node_shape="s",
-        node_size=asset_sizes,
-        node_color=ORANGE,
-        edgecolors="white",
-        ax=ax,
-    )
-    nx.draw_networkx_nodes(
-        graph.g,
+        model.ownership,
         pos,
         nodelist=firms,
-        node_size=firm_sizes,
-        node_color=[RED if failed else BLUE for failed in valuation.failed],
-        edgecolors="white",
+        node_size=sizes,
+        node_color=[RED if firm.failed else BLUE for firm in firms],
+        edgecolors=[TEXT if firm.shocked else "white" for firm in firms],
+        linewidths=[2.5 if firm.shocked else 1.0 for firm in firms],
         ax=ax,
     )
     nx.draw_networkx_labels(
-        graph.g,
+        model.ownership,
         pos,
-        labels={firm: str(i) for i, firm in enumerate(firms)},
+        labels={firm: str(firm.index) for firm in firms},
         font_size=7,
         font_color="white",
-        ax=ax,
-    )
-    nx.draw_networkx_labels(
-        graph.g,
-        {asset: pos[asset] * 1.12 for asset in assets},
-        labels={asset: f"A{i}" for i, asset in enumerate(assets)},
-        font_size=7,
-        font_color=TEXT,
         ax=ax,
     )
     ax.legend(
         handles=[
             Line2D([], [], marker="o", ls="", color=BLUE, label="Firm"),
-            Line2D([], [], marker="o", ls="", color=RED, label="Failed firm"),
-            Line2D([], [], marker="s", ls="", color=ORANGE, label="Asset"),
-            Line2D([], [], color=ORANGE, alpha=0.5, label="Asset stake"),
-            Line2D([], [], color=GREEN, label="Stake in a firm"),
+            Line2D([], [], marker="o", ls="", color=RED, label="Failed"),
+            Line2D(
+                [], [], marker="o", ls="", mfc="white", mec=TEXT, mew=2, label="Shocked"
+            ),
+            Line2D([], [], color=VIOLET, label="Stake"),
+            Line2D([], [], color=GREEN, ls="--", label="Purchase commitment"),
         ],
         loc="upper center",
         bbox_to_anchor=(0.5, 0.0),
@@ -181,7 +160,7 @@ def OwnershipNetwork(model: Economy) -> None:
     ax.text(
         0.0,
         0.0,
-        "Area: value. Line width: share of the issuer held.",
+        "Area: book value. Line width: share held, or purchases per step.",
         transform=ax.transAxes,
         fontsize=7,
         color=MUTED,
@@ -191,11 +170,12 @@ def OwnershipNetwork(model: Economy) -> None:
 
 @solara.component
 def FirmValues(model: Economy) -> None:
-    """Draw each firm's book value as stacked sources, with failure costs below 0."""
+    """Draw each firm's book value as stacked sources, with failure losses below 0."""
     update_counter.get()
     table = firm_table(model)
-    sources = table[["Cash", "Asset stakes", "Stakes in firms"]]
-    sources = sources.assign(**{"Failure cost": -table["Failure cost"]})
+    sources = table[
+        ["Cash", "End-user revenue value", "Circular revenue value", "Stakes in firms"]
+    ].assign(**{"Failure losses": -table["Failure losses"]})
 
     fig = Figure()
     ax = fig.subplots()
@@ -203,7 +183,7 @@ def FirmValues(model: Economy) -> None:
     sources.plot.bar(
         stacked=True,
         ax=ax,
-        color=[BLUE, ORANGE, GREEN, RED],
+        color=[BLUE, ORANGE, GREEN, VIOLET, RED],
         width=0.7,
         edgecolor="white",
         linewidth=1,
@@ -211,7 +191,7 @@ def FirmValues(model: Economy) -> None:
     )
     ax.set_title("Firm book value by source")
     ax.set_ylabel("Value")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.08), ncol=4)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.08), ncol=3)
     solara.FigureMatplotlib(fig)
 
 
@@ -222,8 +202,7 @@ def EconomyOverTime(model: Economy) -> None:
     data = model.datacollector.get_model_vars_dataframe()
 
     fig = Figure()
-    axes = fig.subplots(2, 2, sharex=True)
-    (values, inflation), (structure, failures) = axes
+    (values, circular), (concentration, failures) = fig.subplots(2, 2, sharex=True)
     fig.suptitle("Economy over time", x=0.02, ha="left", fontsize=11)
 
     values.plot(data["book_value"], color=BLUE, label="Book")
@@ -231,77 +210,30 @@ def EconomyOverTime(model: Economy) -> None:
     values.set_title("Total firm value")
     values.legend(loc="upper left")
 
-    inflation.plot(data["inflation"], color=BLUE)
-    inflation.set_title("Inflation (book ÷ market)")
+    circular.plot(data["circular_share"], color=GREEN)
+    circular.set_title("Circular share of own value")
 
-    structure.plot(data["integration"], color=BLUE, label="Integration")
-    structure.plot(data["circularity"], color=ORANGE, label="Circularity")
-    structure.set(title="Network structure (share, 0 to 1)", ylim=(0, 1.02))
-    structure.legend(loc="upper left")
+    concentration.plot(data["concentration"], color=BLUE)
+    concentration.set_title("Concentration (Herfindahl)")
 
-    failures.step(data.index, data["failures"], where="post", color=RED)
+    failures.step(data.index, data["failures"], where="post", color=RED, label="All")
+    failures.step(
+        data.index,
+        data["contagion_failures"],
+        where="post",
+        color=ORANGE,
+        label="Not shocked",
+    )
     failures.set(title="Failed firms", ylim=(0, len(model.firms)))
     failures.yaxis.set_major_locator(MaxNLocator(integer=True))
+    failures.legend(loc="upper left")
 
     # The x axis is shared; whole steps only, and a usable range at step 0.
     values.set_xlim(0, max(len(data) - 1, 1))
     values.xaxis.set_major_locator(MaxNLocator(integer=True))
-    for ax in (structure, failures):
+    for ax in (concentration, failures):
         ax.set_xlabel("Step")
     solara.FigureMatplotlib(fig)
-
-
-@solara.component
-def ShockPanel(model: Economy) -> None:
-    """Show controls that turn on failures and cut some assets' revenue."""
-    update_counter.get()
-    # Firms hold mostly cash, so failures need a threshold close to 1.
-    threshold = solara.use_reactive(0.98)
-    cost = solara.use_reactive(0.3)
-    factor = solara.use_reactive(0.2)
-    assets_hit = solara.use_reactive(max(len(model.assets) // 2, 1))
-    hit = min(assets_hit.value, len(model.assets))
-    failures_on = model.thresholds is not None
-
-    def apply_shock() -> None:
-        if not failures_on:
-            model.calibrate_failures(threshold.value, cost.value)
-        model.shock_revenue(factor.value, model.assets[:hit])
-        force_update()
-
-    with solara.Card("Revenue shock", margin=0):
-        solara.Markdown(
-            "The first shock turns on failures, calibrated to firms' values at "
-            "that moment: a firm fails when its market value falls below the "
-            "**threshold** (a share of its current market value), and then "
-            "loses the **cost** (a share of its current book value). The shock "
-            "multiplies the revenue of assets A0 onward. Charts over time pick "
-            "it up at the next step."
-        )
-        solara.SliderFloat(
-            "Threshold",
-            value=threshold,
-            min=0.5,
-            max=1.0,
-            step=0.01,
-            disabled=failures_on,
-        )
-        solara.SliderFloat(
-            "Cost", value=cost, min=0.0, max=1.0, step=0.05, disabled=failures_on
-        )
-        solara.SliderFloat("Revenue ×", value=factor, min=0.05, max=1.0, step=0.05)
-        solara.SliderInt(
-            f"Assets hit (A0–A{hit - 1})",
-            value=assets_hit,
-            min=1,
-            max=len(model.assets),
-        )
-        solara.Button("Apply shock", color="error", on_click=apply_shock)
-        if failures_on:
-            failed, total = int(model.valuation.failed.sum()), len(model.firms)
-            solara.Text(f"Failure rule on. Failed firms: {failed} of {total}.")
-        else:
-            solara.Text("Failure rule off until the first shock.")
 
 
 @solara.component
@@ -318,23 +250,27 @@ def FirmTable(model: Economy) -> None:
 
 model_params = {
     "seed": {"type": "InputText", "value": 42, "label": "Random seed"},
+    "k": Slider("k: share of investment spent back", 0.5, 0.0, 1.0, 0.05),
     "num_firms": Slider("Firms", 10, 2, 30, 1),
-    "num_assets": Slider("Assets", 10, 2, 30, 1),
-    "initial_cash": Slider("Starting cash", 1000.0, 100.0, 5000.0, 100.0),
-    "trade_size": Slider("Shares per trade", 1.0, 0.5, 10.0, 0.5),
-    "min_outside_shares": Slider("Outside float", 1.0, 1.0, 50.0, 1.0),
+    "invest_steps": Slider("Investment steps", 50, 10, 200, 10),
+    "invest_prob": Slider("Chance to invest per step", 0.2, 0.0, 1.0, 0.05),
+    "invest_share": Slider("Share of cash invested", 0.1, 0.05, 0.5, 0.05),
+    "shock_size": Slider("Revenue lost in the shock", 0.8, 0.0, 1.0, 0.05),
+    "shock_share": Slider("Share of firms shocked", 0.3, 0.0, 1.0, 0.1),
+    "threshold": Slider("Failure threshold", 0.8, 0.5, 1.0, 0.01),
+    "failure_cost": Slider("Failure cost", 0.3, 0.0, 1.0, 0.05),
 }
 
 page = SolaraViz(
     Economy(seed=42),
     components=[
-        (OwnershipNetwork, 0),
+        (RunStatus, 0),
+        (Network, 0),
         (FirmValues, 0),
         (EconomyOverTime, 0),
-        (ShockPanel, 0),
         (FirmTable, 1),
     ],
     model_params=model_params,
-    name="Investment ABM",
+    name="Circular investment ABM",
 )
 page  # noqa: B018

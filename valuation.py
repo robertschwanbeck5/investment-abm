@@ -5,13 +5,17 @@ checked on its own.
 
 Notation, for n firms:
     C       cross-holdings: C[i, j] is the fraction of firm j held by firm i
-    direct  each firm's cash plus the value of its asset stakes
-    b       failure costs: b_i is charged only while firm i has failed
-    V       book value: V = C V + direct - b, so V = (I - C)^-1 (direct - b)
+    direct  each firm's own value (EGJ's Dp): cash plus the value of revenue
+    f       failures: f_i is 1 once firm i has failed, else 0
+    b       failure costs: firm i loses b_i once it fails
+    L       lost purchases: L[i, j] is the value firm i loses when firm j
+            fails and stops buying from it
+    V       book value: V = C V + direct - b f - L f,
+            so V = (I - C)^-1 (direct - b f - L f)
     v       market value: v_i = (1 - sum_k C[k, i]) V_i, the outside holders' part
 
-The sum of v equals the sum of (direct - b): cross-holdings inflate book
-values but not the economy's underlying wealth.
+The sum of v equals the sum of (direct - b f - L f): cross-holdings inflate
+book values but not the economy's underlying wealth.
 """
 
 from __future__ import annotations
@@ -23,12 +27,13 @@ import numpy as np
 
 @dataclass(frozen=True)
 class Valuation:
-    """Firm values from one solve, in the ownership graph's firm order."""
+    """Firm values from one solve, in the model's firm order."""
 
     book: np.ndarray  # V
     market: np.ndarray  # v
     price: np.ndarray  # V per share
-    failed: np.ndarray  # True where a firm is below its failure threshold
+    failed: np.ndarray  # True where a firm has failed
+    waves: int  # rounds of the failure cascade; 0 when no firm failed
 
     @property
     def inflation(self) -> float:
@@ -43,32 +48,37 @@ def solve_values(
     *,
     thresholds: np.ndarray | None = None,
     failure_costs: np.ndarray | None = None,
+    lost_purchases: np.ndarray | None = None,
 ) -> Valuation:
     """Solve firm values, applying failures when thresholds are given.
 
     Failures follow EGJ's algorithm: solve with no failures, mark the firms
-    whose market value is below their threshold, charge their failure costs,
-    and repeat until no new firm fails. Each round is one wave of a cascade.
+    whose market value is below their threshold, charge their failure costs
+    and cancel their purchases, and repeat until no new firm fails. Each round
+    is one wave of the cascade.
 
     Args:
         C: Cross-holdings matrix. Every firm must keep some outside holders
             (each column sums to less than 1), so that ``I - C`` is invertible.
-        direct: Each firm's cash plus the value of its asset stakes.
+        direct: Each firm's own value before failures.
         total_shares: Shares issued by each firm.
         thresholds: Market value below which each firm fails, or None to turn
             failures off.
-        failure_costs: Value each firm loses once it fails. Required when
-            ``thresholds`` is given.
+        failure_costs: Value each firm loses once it fails.
+        lost_purchases: ``L[i, j]`` is the value firm i loses when firm j fails.
 
     Returns:
         The firms' book and market values, share prices and failures.
     """
     n = len(direct)
+    costs = np.zeros(n) if failure_costs is None else failure_costs
+    lost = np.zeros((n, n)) if lost_purchases is None else lost_purchases
     outside_fraction = 1.0 - C.sum(axis=0)
     failed = np.zeros(n, dtype=bool)
+    waves = 0
     while True:
-        costs = 0.0 if failure_costs is None else failure_costs * failed
-        book = np.linalg.solve(np.eye(n) - C, direct - costs)
+        own = direct - costs * failed - lost @ failed
+        book = np.linalg.solve(np.eye(n) - C, own)
         market = outside_fraction * book
         if thresholds is None:
             break
@@ -76,4 +86,5 @@ def solve_values(
         if not newly_failed.any():
             break
         failed |= newly_failed
-    return Valuation(book, market, book / total_shares, failed)
+        waves += 1
+    return Valuation(book, market, book / total_shares, failed, waves)
