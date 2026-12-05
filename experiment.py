@@ -30,8 +30,8 @@ RESULTS = Path(__file__).parent / "results"
 def run_once(k: float, seed: int) -> tuple[dict, pd.DataFrame]:
     """Run one model. Return its outcomes, and one row of outcomes per firm.
 
-    Growth, inflation, circular share and concentration are measured at the
-    end of the investment phase. Failures and value lost are measured after
+    Growth, inflation, circular share, concentration, integration and
+    diversification are measured at the end of the investment phase. Failures and value lost are measured after
     the shock.
     """
     model = Economy(k=k, seed=seed)
@@ -46,6 +46,8 @@ def run_once(k: float, seed: int) -> tuple[dict, pd.DataFrame]:
         "inflation": before.inflation,
         "circular_share": before.circular_share,
         "concentration": before.concentration,
+        "integration": before.integration,
+        "diversification": before.diversification,
         "failures": after.failures,
         "contagion_failures": after.contagion_failures,
         "waves": after.waves,
@@ -95,7 +97,7 @@ def plot(runs: pd.DataFrame) -> Figure:
     growth.legend(loc="upper right")
 
     draw(circular, runs, "circular_share", GREEN, "Circular share")
-    circular.set_title("Share of own value from purchase commitments")
+    circular.set_title("Still owed under purchase commitments, share of own value")
 
     draw(concentration, runs, "concentration", BLUE, "Concentration")
     concentration.set_title("Concentration of book value (Herfindahl)")

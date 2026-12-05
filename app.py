@@ -24,8 +24,9 @@ from style import BLUE, GREEN, MUTED, ORANGE, RED, TEXT, VIOLET
 def firm_table(model: Economy) -> pd.DataFrame:
     """Return one row per firm with its values and the sources of its book value.
 
-    Book value is cash, plus the value of end-user and circular revenue, plus
-    stakes in other firms, minus losses from failures.
+    Book value is cash, plus the value of end-user revenue, plus what other
+    firms still owe it, minus what it still owes them, plus stakes in other
+    firms, minus losses from failures.
     """
     valuation = model.valuation
     stakes = model.cross_holdings() @ valuation.book
@@ -37,9 +38,8 @@ def firm_table(model: Economy) -> pd.DataFrame:
             "End-user revenue value": [
                 MULTIPLE * firm.end_user_revenue for firm in model.firms
             ],
-            "Circular revenue value": [
-                MULTIPLE * firm.circular_revenue for firm in model.firms
-            ],
+            "Owed to firm": [firm.owed_to for firm in model.firms],
+            "Owed by firm": [firm.owed_by for firm in model.firms],
             "Stakes in firms": stakes,
             # Clipped at 0 to drop rounding noise when no firm has failed.
             "Failure losses": np.clip(model.own_values + stakes - valuation.book, 0, None),
@@ -170,12 +170,17 @@ def Network(model: Economy) -> None:
 
 @solara.component
 def FirmValues(model: Economy) -> None:
-    """Draw each firm's book value as stacked sources, with failure losses below 0."""
+    """Draw each firm's book value as stacked sources, with debts and losses below 0."""
     update_counter.get()
     table = firm_table(model)
     sources = table[
-        ["Cash", "End-user revenue value", "Circular revenue value", "Stakes in firms"]
-    ].assign(**{"Failure losses": -table["Failure losses"]})
+        ["Cash", "End-user revenue value", "Owed to firm", "Stakes in firms"]
+    ].assign(
+        **{
+            "Owed by firm": -table["Owed by firm"],
+            "Failure losses": -table["Failure losses"],
+        }
+    )
 
     fig = Figure()
     ax = fig.subplots()
@@ -183,7 +188,7 @@ def FirmValues(model: Economy) -> None:
     sources.plot.bar(
         stacked=True,
         ax=ax,
-        color=[BLUE, ORANGE, GREEN, VIOLET, RED],
+        color=[BLUE, ORANGE, GREEN, VIOLET, MUTED, RED],
         width=0.7,
         edgecolor="white",
         linewidth=1,
@@ -211,7 +216,7 @@ def EconomyOverTime(model: Economy) -> None:
     values.legend(loc="upper left")
 
     circular.plot(data["circular_share"], color=GREEN)
-    circular.set_title("Circular share of own value")
+    circular.set_title("Still owed under commitments, share of own value")
 
     concentration.plot(data["concentration"], color=BLUE)
     concentration.set_title("Concentration (Herfindahl)")
@@ -255,10 +260,14 @@ model_params = {
     "invest_steps": Slider("Investment steps", 50, 10, 200, 10),
     "invest_prob": Slider("Chance to invest per step", 0.2, 0.0, 1.0, 0.05),
     "invest_share": Slider("Share of cash invested", 0.1, 0.05, 0.5, 0.05),
+    "invest_by_value": {
+        "type": "Checkbox",
+        "value": True,
+        "label": "Invest in proportion to value (off: at random)",
+    },
     "shock_size": Slider("Revenue lost in the shock", 0.8, 0.0, 1.0, 0.05),
     "shock_share": Slider("Share of firms shocked", 0.3, 0.0, 1.0, 0.1),
     "threshold": Slider("Failure threshold", 0.8, 0.5, 1.0, 0.01),
-    "failure_cost": Slider("Failure cost", 0.3, 0.0, 1.0, 0.05),
 }
 
 page = SolaraViz(

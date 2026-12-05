@@ -55,6 +55,10 @@ two firms at once, such as an investment or a purchase, is a method on
 
 ### A run
 
+One step is one quarter, a firm's reporting period. With the defaults, a firm
+is valued at 2.5 years of end-user revenue (`MULTIPLE` = 10 steps), a purchase
+commitment is paid over 2.5 years, and the investment phase lasts 12.5 years.
+
 Steps 1 to `invest_steps` (default 50) are the **investment phase**. Each step:
 
 1. Firms earn end-user revenue.
@@ -72,20 +76,30 @@ end-user revenue per step drawn from a lognormal distribution with mean 100.
 End-user revenue is revenue from customers outside the network. It stays fixed
 until the shock.
 
-A firm keeps `MARGIN` (0.2) of all revenue it earns as cash. The rest pays
+A firm keeps `MARGIN` (0.2) of its end-user revenue as cash. The rest pays
 costs outside the network.
 
 ### Investment and purchase-back
 
 Each step, a firm invests with probability `invest_prob` (default 0.2). It
-puts `invest_share` (default 0.1) of its cash into a randomly chosen other
-firm, which is the simplest investment rule in the proposal.
+puts `invest_share` (default 0.1) of its cash into another firm, picked with
+probability proportional to that firm's book value, the value its shares are
+priced at. This is how a value-weighted portfolio invests, and it is
+preferential attachment (Barabási and Albert, 1999): larger firms attract more
+investment and grow larger. Because book value counts cross-holdings, a firm
+whose value is inflated by stakes also attracts more investment. With
+`invest_by_value=False`, firms pick at random instead, the test rule in the
+proposal.
 
 `Economy.invest` makes the investee issue new shares to the investor, at its
 book value per share, and the cash goes to the investee. In return, the
 investee commits to spend `k × amount` on the investor's products, paid in
 equal parts over the next `COMMITMENT_STEPS` (10) steps. With `k = 0` there
 are no commitments: ordinary investment, the baseline.
+
+Each payment goes to the seller in full, so a purchase moves cash from one
+firm to another without creating or destroying any, as payments between
+organizations do in EGJ. The goods bought are not modeled.
 
 Outside investors never sell, so every firm always has some outside holders.
 
@@ -109,32 +123,37 @@ A stake edge from i to j together with a commitment edge from j back to i is a
 circular deal. Under the current rule an investee buys only from its own
 investors, so every commitment edge has a matching stake edge.
 
-`Economy.cross_holdings()` and `Economy.purchases()` turn the two graphs into
-matrices with `nx.to_numpy_array` whenever firms are revalued. A firm's
-circular revenue is the weighted in-degree of its node in `commitments`.
+Whenever firms are revalued, `Economy.cross_holdings()` turns `ownership` into
+the matrix `C`, and `Economy.owed()` turns `commitments` into the matrix `O`,
+where `O[i, j]` is what firm j still owes firm i: `per_step` times
+`steps_left`, summed over j's commitments to i.
 
 ### Valuation
 
-A firm's own value is its cash plus `MULTIPLE` (10) times its revenue per step:
+A firm's own value is its cash, plus `MULTIPLE` (10) times its end-user
+revenue per step, plus what other firms still owe it, minus what it still owes
+them:
 
 ```text
-own value = cash + MULTIPLE * (end-user revenue + circular revenue)
+own value = cash + MULTIPLE * end-user revenue + owed to the firm - owed by the firm
 ```
 
-Circular revenue is what other firms have committed to pay per step, the
-total `per_step` on a firm's incoming commitment edges. It counts
-in value from the step the commitment is signed, as a valuation based on
-contracted revenue would. Keeping the two kinds of revenue apart shows how much
-of a firm's value depends on circular flows.
+End-user revenue has no end date, so it is valued at a multiple. A purchase
+commitment does: it is worth the payments still to come, `per_step` times
+`steps_left`. It counts on both sides, for the seller as money owed to it and
+for the buyer as money it owes, so signing a commitment leaves total value
+unchanged, and each payment shrinks both sides by the same amount.
 
 Because firms hold each other, book values `V` are solved together:
 
 ```text
-V = C V + own - b f - L f    =>    V = (I - C)^-1 (own - b f - L f)
+V = C V + own value after failures    =>    V = (I - C)^-1 (own value after failures)
 ```
 
-where `C[i, j]` is the fraction of firm j held by firm i and `f` marks failed
-firms. A firm's market value is the part of its book value owned by outside
+where `C[i, j]` is the fraction of firm j held by firm i. Own value after
+failures subtracts each failed firm's failure cost `b`, and cancels failed
+firms' commitments on both sides (see [Shock and failures](#shock-and-failures)).
+A firm's market value is the part of its book value owned by outside
 investors:
 
 ```text
@@ -142,7 +161,7 @@ market value = (1 - fraction held by other firms) * book value
 ```
 
 Cross-holdings inflate total book value but not the economy's underlying
-wealth: total market value always equals total own value minus failure losses.
+wealth: total market value always equals total own value minus failure costs.
 The `inflation` measure (total book value / total market value) is the size of
 that gap.
 
@@ -150,14 +169,17 @@ that gap.
 
 The shock cuts end-user revenue by `shock_size` (default 0.8) for a random
 `shock_share` (default 0.3) of firms. Failure thresholds and costs are set from
-values just before the shock:
+values just before the shock, following EGJ's simulations:
 
 - A firm fails when its market value falls below `threshold` (default 0.8)
-  times its pre-shock market value.
-- A firm that fails loses `failure_cost` (default 0.3) times its pre-shock
-  book value (`b` above).
-- A firm that fails cancels its purchase commitments, so each firm it was
-  buying from loses `MULTIPLE` times that revenue (`L = MULTIPLE * R` above).
+  times its pre-shock market value: its threshold value.
+- A firm that fails loses its threshold value (`b` above; EGJ's β = v̲).
+  Market value counts no stake twice, so the cost depends only on the firm
+  itself.
+- A firm that fails cancels its purchase commitments: each firm it was buying
+  from loses what it was still owed, and the failed firm no longer owes it.
+  Value moves from the seller to the failed buyer; only failure costs destroy
+  value.
 
 Losses reach other firms along both graphs: through ownership edges, as in
 EGJ, and through cancelled commitment edges. Failures are found in waves until
@@ -172,15 +194,17 @@ After each step, the data collector records, for the economy:
 | `book_value`         | Total book value of all firms                            |
 | `market_value`       | Total market value of all firms                          |
 | `inflation`          | `book_value / market_value`                              |
-| `circular_share`     | Share of firms' own value that comes from commitments    |
+| `circular_share`     | Total still owed under commitments / total own value     |
 | `concentration`      | Herfindahl index of book values (1/n equal, 1 one firm)  |
-| `integration`        | Average fraction of a firm held by other firms           |
+| `integration`        | Average fraction of a firm held by other firms (EGJ's c) |
+| `diversification`    | Average number of firms holding a firm (EGJ's d)         |
 | `failures`           | Number of failed firms                                   |
 | `contagion_failures` | Failed firms that the shock did not hit                  |
 | `waves`              | Rounds of the failure cascade                            |
 
-and, for each firm, `book_value`, `end_user_revenue`, `circular_revenue`,
-`circular_share`, `shocked` and `failed`.
+and, for each firm, `book_value`, `end_user_revenue`, `circular_revenue` (the
+per-step payments it is owed, for reporting only), `circular_share` (what it is
+still owed / its own value), `shocked` and `failed`.
 
 ## Experiment
 
@@ -188,9 +212,10 @@ and, for each firm, `book_value`, `end_user_revenue`, `circular_revenue`,
 20 seeds each, and prints the mean of each outcome by `k`. It saves to
 `results/`:
 
-- `runs.csv`: one row per run, with growth, inflation, circular share and
-  concentration at the end of the investment phase, and failures, contagion
-  failures, waves and value lost after the shock;
+- `runs.csv`: one row per run, with growth, inflation, circular share,
+  concentration, integration and diversification at the end of the investment
+  phase, and failures, contagion failures, waves and value lost after the
+  shock;
 - `firms.csv`: one row per firm per run, with its growth, circular share,
   and whether it was shocked and failed;
 - `outcomes_by_k.png`: four outcomes plotted against `k`.
@@ -209,8 +234,9 @@ Page 0 shows a run as it goes:
   investor to investee and purchase commitments from buyer to seller, so a
   circular deal shows as a loop. Failed firms are red and shocked firms have a
   dark ring.
-- **Firm book value by source**: cash, end-user revenue value, circular revenue
-  value and stakes in other firms, with failure losses below zero.
+- **Firm book value by source**: cash, end-user revenue value, what other firms
+  still owe it and stakes in other firms, with what it still owes and failure
+  losses below zero.
 - **Economy over time**: the collected data.
 
 Page 1 lists the firms in a table.
@@ -223,11 +249,17 @@ restart `solara run` instead of relying on the reload.
 The proposal leaves the investment rules, pricing and parameter values to be
 settled in testing. The current choices:
 
-- Investment is random: random firm, fixed share of cash.
+- Investment targets are weighted by book value (or random, with
+  `invest_by_value=False`), and each investment is a fixed share of cash.
+- Investment doesn't raise a firm's end-user revenue, so firm size stays tied
+  to end-user revenue and concentration can only move a little.
+- One step is a quarter. The default investment phase (50 steps, 12.5 years)
+  is longer than the AI investment boom; shorten `invest_steps` to match it.
 - New shares are priced at the investee's book value per share.
-- Purchases are pure cost to the buyer: they don't raise its end-user revenue.
-  Together with `MARGIN`, this means circular deals use up cash, so total
-  value grows more slowly as `k` rises.
-- Circular revenue is valued at the same multiple as end-user revenue.
+- Purchases are transfers: the seller keeps the whole payment, and the goods
+  bought are not modeled, so they don't raise the buyer's end-user revenue.
+  Circular deals move value between firms but don't create or destroy it.
+- A purchase commitment is valued at the payments still to come, with no
+  discount, for both the seller and the buyer.
 - Only a failed buyer stops paying. A shocked firm that survives keeps paying.
 - The shock is one step and ends the run, as in EGJ's one-shot cascade.

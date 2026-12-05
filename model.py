@@ -10,8 +10,8 @@ from mesa.datacollection import DataCollector
 from agents import Firm
 from valuation import solve_values
 
-MULTIPLE = 10.0  # firm value per unit of revenue per step
-MARGIN = 0.2  # share of revenue kept as cash; the rest pays costs outside the network
+MULTIPLE = 10.0  # firm value per unit of end-user revenue per step
+MARGIN = 0.2  # share of end-user revenue kept as cash; the rest pays outside costs
 COMMITMENT_STEPS = 10  # steps over which a purchase commitment is paid
 START_CASH = 1000.0  # each firm's cash at the start
 MEAN_REVENUE = 100.0  # average end-user revenue per step at the start
@@ -21,7 +21,8 @@ REVENUE_SPREAD = 0.5  # standard deviation of log end-user revenue across firms
 class Economy(Model):
     """AI firms that invest in each other, then face a demand shock.
 
-    Steps 1 to ``invest_steps`` are the investment phase. The step after that
+    One step is one quarter, a firm's reporting period. Steps 1 to
+    ``invest_steps`` are the investment phase. The step after that
     is the shock: end-user revenue falls for some firms, failures cascade, and
     the run ends.
 
@@ -41,12 +42,13 @@ class Economy(Model):
         invest_steps: Length of the investment phase.
         invest_prob: Chance that a firm invests in a given step.
         invest_share: Share of its cash a firm invests when it does.
+        invest_by_value: Pick investment targets in proportion to book
+            value. False picks them at random, the proposal's test rule.
         shock_size: Share of end-user revenue each shocked firm loses.
         shock_share: Share of firms the shock hits, chosen at random.
         threshold: A firm fails when its market value falls below this share
-            of its market value just before the shock.
-        failure_cost: A firm that fails loses this share of its book value
-            just before the shock.
+            of its market value just before the shock. A firm that fails
+            loses that threshold value, as in EGJ's simulations.
         seed: Random seed.
     """
 
@@ -58,10 +60,10 @@ class Economy(Model):
         invest_steps: int = 50,
         invest_prob: float = 0.2,
         invest_share: float = 0.1,
+        invest_by_value: bool = True,
         shock_size: float = 0.8,
         shock_share: float = 0.3,
         threshold: float = 0.8,
-        failure_cost: float = 0.3,
         seed: int | None = None,
     ) -> None:
         super().__init__(rng=seed)
@@ -69,10 +71,10 @@ class Economy(Model):
         self.invest_steps = invest_steps
         self.invest_prob = invest_prob
         self.invest_share = invest_share
+        self.invest_by_value = invest_by_value
         self.shock_size = shock_size
         self.shock_share = shock_share
         self.threshold = threshold
-        self.failure_cost = failure_cost
 
         # Revenue is lognormal across firms, with mean MEAN_REVENUE.
         revenues = MEAN_REVENUE * self.rng.lognormal(
@@ -95,11 +97,14 @@ class Economy(Model):
                 "book_value": lambda m: m.valuation.book.sum(),
                 "market_value": lambda m: m.valuation.market.sum(),
                 "inflation": lambda m: m.valuation.inflation,
-                "circular_share": lambda m: (
-                    MULTIPLE * m.commitments.size(weight="per_step") / m.own_values.sum()
-                ),
+                "circular_share": lambda m: m.owed().sum() / m.own_values.sum(),
                 "concentration": lambda m: concentration(m.valuation.book),
+                # EGJ's c: average share held by firms
                 "integration": lambda m: m.cross_holdings().sum(axis=0).mean(),
+                # EGJ's d: average number of firm holders
+                "diversification": lambda m: (
+                    m.ownership.number_of_edges() / m.ownership.number_of_nodes()
+                ),
                 "failures": lambda m: int(m.valuation.failed.sum()),
                 "contagion_failures": lambda m: sum(
                     firm.failed and not firm.shocked for firm in m.firms
@@ -110,9 +115,7 @@ class Economy(Model):
                 "book_value": "book_value",
                 "end_user_revenue": "end_user_revenue",
                 "circular_revenue": "circular_revenue",
-                "circular_share": lambda a: (
-                    MULTIPLE * a.circular_revenue / a.model.own_values[a.index]
-                ),
+                "circular_share": lambda a: a.owed_to / a.model.own_values[a.index],
                 "shocked": "shocked",
                 "failed": "failed",
             },
@@ -124,10 +127,10 @@ class Economy(Model):
 
         An investment step runs:
 
-        1. Firms earn end-user revenue.
-        2. Buyers pay this step's purchase commitments.
+        1. Firms earn end-user revenue.  each firm adds 20% of its customer revenue to cash(MARGINl the other 80% is assumed to pay costs)
+        2. Buyers pay this step's purchase commitments. (buyer pays per_step and seller keeps 20%, edge is deleted after 10 payments)
         3. Firms are revalued.
-        4. Firms invest, in random order.
+        4. Firms invest, in random order. (20% chance of putting 10% of its cash into a random other firm. investee issues shares at book value per share and receives the cash. if k>0, creats commitment edge from investee to investor is added, then revalue )
         """
         if self.steps <= self.invest_steps:
             for firm in self.firms:
@@ -167,13 +170,15 @@ class Economy(Model):
     def pay_commitments(self) -> None:
         """Each buyer pays one step of each of its commitments.
 
-        The seller keeps MARGIN of each payment as cash, like any revenue. A
-        commitment's edge is removed once it is paid in full.
+        The payment moves cash from the buyer to the seller in full, and what
+        the buyer still owes the seller shrinks by the same amount, so neither
+        firm's value changes. A commitment's edge is removed once it is paid
+        in full.
         """
         paid_off = []
         for buyer, seller, key, deal in self.commitments.edges(keys=True, data=True):
             buyer.cash -= deal["per_step"]
-            seller.cash += MARGIN * deal["per_step"]
+            seller.cash += deal["per_step"]
             deal["steps_left"] -= 1
             if deal["steps_left"] == 0:
                 paid_off.append((buyer, seller, key))
@@ -182,13 +187,14 @@ class Economy(Model):
     def shock(self) -> None:
         """Turn on failures, then cut end-user revenue for some firms.
 
-        Failure thresholds and costs are set from values just before the
-        shock. Failures then cascade through stakes, as in EGJ, and through
-        purchase commitments: a firm that fails stops buying, so the firms it
-        bought from lose that revenue.
+        Failure thresholds are set from market values just before the shock,
+        and a firm that fails loses its threshold value (EGJ's beta = v_min).
+        Failures then cascade through stakes, as in EGJ, and through purchase
+        commitments: a firm that fails cancels its purchases, so the firms it
+        bought from lose what it still owed them.
         """
         self.thresholds = self.threshold * self.valuation.market
-        self.failure_costs = self.failure_cost * self.valuation.book
+        self.failure_costs = self.thresholds  # EGJ: failing firms lose threshold value
         hit = self.random.sample(self.firms, round(self.shock_share * len(self.firms))) #random selection of firm that gets a shock
         for firm in hit:
             firm.shock(self.shock_size)
@@ -208,25 +214,41 @@ class Economy(Model):
         owed = nx.to_numpy_array(self.commitments, nodelist=self.firms, weight="per_step")
         return owed.T
 
+    def owed(self) -> np.ndarray:
+        """Return O, where ``O[i, j]`` is what firm j still owes firm i.
+
+        A commitment still owes ``per_step`` for each of its ``steps_left``.
+        Parallel edges (several deals between one pair) are summed.
+        """
+        owed = np.zeros((len(self.firms), len(self.firms)))
+        for buyer, seller, deal in self.commitments.edges(data=True):
+            owed[seller.index, buyer.index] += deal["per_step"] * deal["steps_left"]
+        return owed
+
     def revalue(self) -> None:
         """Solve firm values and store them in ``self.valuation``.
 
-        A firm's own value is its cash plus MULTIPLE times its revenue per
-        step. Revenue counts end-user revenue and purchase commitments alike,
-        and a commitment counts from the step it is signed.
+        A firm's own value is its cash, plus MULTIPLE times its end-user
+        revenue per step, plus what other firms still owe it, minus what it
+        still owes them. A purchase commitment counts on both sides, so signing
+        one leaves total value unchanged, and each payment shrinks both sides.
         """
         cash = np.array([firm.cash for firm in self.firms])
-        revenue = np.array(
-            [firm.end_user_revenue + firm.circular_revenue for firm in self.firms]
+        end_user = np.array([firm.end_user_revenue for firm in self.firms])
+        owed = self.owed()
+        self.own_values = (
+            cash
+            + MULTIPLE * end_user
+            + owed.sum(axis=1)  # owed to the firm
+            - owed.sum(axis=0)  # owed by the firm
         )
-        self.own_values = cash + MULTIPLE * revenue
         self.valuation = solve_values(
             self.cross_holdings(),
             self.own_values,
             np.array([firm.total_shares for firm in self.firms]),
             thresholds=self.thresholds,
             failure_costs=self.failure_costs,
-            lost_purchases=MULTIPLE * self.purchases(),
+            owed=owed,
         )
 
 

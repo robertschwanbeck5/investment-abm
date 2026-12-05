@@ -47,8 +47,19 @@ class Firm(Agent):
         """Return the revenue per step other firms have committed to pay.
 
         This is the total ``per_step`` on the firm's incoming commitment edges.
+        It is a flow, for reporting. Firm values count ``owed_to`` instead.
         """
         return float(self.model.commitments.in_degree(self, weight="per_step"))
+
+    @property
+    def owed_to(self) -> float:
+        """Return what other firms still owe this firm for its products."""
+        return float(self.model.owed()[self.index].sum())
+
+    @property
+    def owed_by(self) -> float:
+        """Return what this firm still owes other firms for their products."""
+        return float(self.model.owed()[:, self.index].sum())
 
     @property
     def book_value(self) -> float:
@@ -68,14 +79,22 @@ class Firm(Agent):
         self.shocked = True
 
     def step(self) -> None:
-        """Maybe invest in a randomly chosen other firm.
+        """Maybe invest ``invest_share`` of cash in another firm.
 
-        This is the simplest rule from the proposal. With probability
-        ``invest_prob`` the firm invests ``invest_share`` of its cash in a
-        random other firm.
+        With probability ``invest_prob`` the firm invests. With
+        ``invest_by_value`` on, it picks each target with probability
+        proportional to its book value, the value its shares are priced at,
+        as a value-weighted portfolio would. Larger firms attract more
+        investment and grow larger (preferential attachment). With it off, it
+        picks a firm at random, the proposal's test rule.
         """
         model = self.model
         if self.random.random() >= model.invest_prob:
             return
-        target = self.random.choice([firm for firm in model.firms if firm is not self])
+        others = [firm for firm in model.firms if firm is not self]
+        if model.invest_by_value:
+            values = [firm.book_value for firm in others]
+            target = self.random.choices(others, weights=values)[0]
+        else:
+            target = self.random.choice(others)
         model.invest(self, target, model.invest_share * self.cash)
