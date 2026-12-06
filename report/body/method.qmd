@@ -1,0 +1,163 @@
+# Method
+
+[Placeholder: Introduce the agent-based model, its implementation in Python
+with Mesa, and its description following the ODD protocol (cite Grimm et al.,
+2020).]
+
+Technical details are given in @apx-a.
+
+## Model Overview
+
+[Placeholder: Describe the model's purpose, entities and state variables, and
+schedule: firms invest during an investment phase, then a demand shock hits and
+failures cascade.]
+
+## Firm Valuation
+
+Organization $i$ owns share $C_{ij}$ of organization $j$. Book values solve
+
+$$
+V = Dp + CV \quad\Longrightarrow\quad V = (I - C)^{-1} D p,
+$$ {#eq-book}
+
+and market values remove the double counting:
+
+$$
+v = \widehat{C}\,(I - C)^{-1} D p, \qquad \widehat{C}_{jj} = 1 - \sum_i C_{ij}.
+$$ {#eq-market}
+
+## Asset Pricing
+
+Following @elliott2014, the value of each firm derives ultimately from
+a set of primitive assets $k = 1, \dots, m$. Firm $i$ holds a share $D_{ik}$ of
+asset $k$, and asset $k$ has total value $p_k$, so firm $i$'s direct holdings
+are worth $(Dp)_i$ (@eq-book). At this stage the assets are theoretical constructs
+and do not correspond to particular businesses. One model step represents one
+quarter.
+
+### Share Price
+
+Each asset generates end-user revenue $R_{k,t}$ per step and is divided into
+$N_k$ shares. The asset's total value is a constant multiple $M_k$ of current
+revenue, and its share price $q_{k,t}$ is that value divided by the number of
+shares:
+
+$$
+p_{k,t} = M_k R_{k,t}, \qquad q_{k,t} = \frac{p_{k,t}}{N_k}.
+$$ {#eq-share-price}
+
+A firm holding $n_{ik}$ shares of asset $k$ owns the fraction
+$D_{ik} = n_{ik} / N_k$, and its holding is worth
+$n_{ik} q_{k,t} = D_{ik} p_{k,t}$. Partial ownership therefore enters the
+valuation in @eq-book through $D$ without further adjustment. The number of
+shares is a normalization: it changes the share price but not the value of any
+holding.
+
+The constant multiple follows from standard valuation under constant expected
+growth. When a cash flow follows a geometric Brownian motion with expected
+growth rate $g$ and is discounted at a constant rate $r > g$, the value of a
+claim to that cash flow equals the current cash flow divided by $r - g$
+[@goldstein2001]. Because the model values revenue rather than cash
+flow, the multiple also reflects the asset's operating margin $\pi_k$, so that
+$M_k = \pi_k / (r_k - g_k)$.
+
+### Revenue Dynamics
+
+Revenue follows a geometric Brownian motion,
+
+$$
+dR_k = g_k R_k \, dt + \sigma_k R_k \, dW_k,
+$$ {#eq-sde}
+
+where $g_k$ is the expected growth rate, $\sigma_k$ is the volatility, and
+$W_k$ is a standard Wiener process [@dixit1994]. Integrating
+@eq-sde over one step gives the exact discrete-time update used in the model:
+
+$$
+R_{k,t+1} = R_{k,t} \exp\!\left(g_k - \tfrac{1}{2}\sigma_k^2 + \sigma_k \varepsilon_{k,t+1}\right),
+\qquad \varepsilon_{k,t+1} \sim N(0, 1).
+$$ {#eq-gbm}
+
+The process has three properties that suit the model. First, revenue remains
+positive. Second, expected revenue grows by a factor of $e^{g_k}$ per step.
+Third, log growth, $\ln(R_{k,t+1} / R_{k,t})$, is normally distributed with
+mean $g_k - \sigma_k^2 / 2$ and variance $\sigma_k^2$. Because $M_k$ and
+$N_k$ are constant, the share price follows the same process as revenue.
+
+Geometric Brownian motion is the standard representation of firm and project
+value in corporate finance and real options theory [@merton1974; @dixit1994; @goldstein2001]. Its multiplicative form also
+corresponds to Gibrat's law, under which a firm's growth rate is independent of
+its size [@sutton1997]. The shocks $\varepsilon_{k,t}$ are drawn from the
+model's seeded random number generator, so each run is reproducible.
+@tbl-asset lists the parameters.
+
+| Symbol | Description | Implementation | Default |
+|---|-----------|--------|------|
+| $R_{k,0}$ | Initial revenue per step | `Asset.revenue` | Set by the model |
+| $M_k$ | Asset value per unit of revenue per step | `Asset.multiple` | Set by the model |
+| $N_k$ | Shares issued | `Asset.total_shares` | 100 |
+| $g_k$ | Expected growth rate per step, continuously compounded | `Asset.growth` | 0 |
+| $\sigma_k$ | Volatility of log growth per step | `Asset.volatility` | 0 |
+
+: Asset Parameters {#tbl-asset apa-note="When $g_k = \sigma_k = 0$, revenue and share price remain constant."}
+
+### Calibration
+
+The parameters $g_k$ and $\sigma_k$ can be estimated from a quarterly revenue
+series. Let $x_t = \ln(R_{t+1} / R_t)$ denote log growth, with sample mean
+$\bar{x}$ and sample standard deviation $s_x$. Because $x_t$ is normally
+distributed with mean $g - \sigma^2 / 2$ and variance $\sigma^2$, the
+estimators are
+
+$$
+\hat{\sigma} = s_x, \qquad \hat{g} = \bar{x} + \tfrac{1}{2}\hat{\sigma}^2.
+$$ {#eq-calib}
+
+Applied to a simulated series of 20,000 steps with $g = 0.03$ and
+$\sigma = 0.1$, @eq-calib yields $\hat{g} = 0.029$ and $\hat{\sigma} = 0.099$.
+
+Three practical issues arise in applying @eq-calib to observed data. First,
+revenue can be taken from quarterly company filings or, once assets correspond
+to business lines, from segment disclosures. Quarterly revenue is typically
+seasonal, so the series should be seasonally adjusted, or the parameters should
+be estimated from annual data and converted to quarterly values
+($g_q = g_a / 4$, $\sigma_q = \sigma_a / 2$). Second, the multiple $M_k$ can be
+set from observed ratios of enterprise value to revenue, or derived from a
+margin and discount rate as above; in either case, it should be consistent with
+$g_k$. Third, the two parameters differ in how precisely they can be estimated.
+The precision of $\hat{\sigma}$ increases with sampling frequency, whereas the
+precision of $\hat{g}$ depends only on the length of the sample period [@merton1980]. For firms with short revenue histories, $\hat{g}$ is therefore the less
+reliable estimate, and $g_k$ should be varied in sensitivity analyses.
+
+### Limitations
+
+The specification has two main limitations. First, empirical firm growth rates
+have fatter tails than the normal distribution implies [@stanley1996],
+so the model understates the frequency of large changes in revenue. A
+jump-diffusion process would address this [@merton1976]. Second, because the
+multiple is fixed, share prices respond only to changes in revenue and not to changes
+in investor expectations about growth or risk.
+
+## Investment and Circular Deals
+
+[Placeholder: Describe how firms choose investment targets, how new shares are
+priced, and the purchase commitments that make investment circular.]
+
+## Demand Shock and Failure Cascades
+
+[Placeholder: Describe the shock to asset revenue, the failure thresholds and
+costs, and how failures spread through equity stakes and cancelled purchase
+commitments.]
+
+## Experimental Design
+
+[Placeholder: Describe the parameters varied (degree of circularity,
+integration, and diversification), the number of runs per setting, and the
+outcome measures, with tables of input parameters and output variables.]
+
+## Use of Generative AI
+
+We used Claude, a generative AI tool [@anthropic2026], to support the
+literature review, model design and development, and the drafting and
+formatting of this report. We reviewed and revised all AI-generated content
+and take full responsibility for the results and products of this research.

@@ -1,0 +1,13 @@
+# Discussion
+
+[Placeholder: Interpret the results in light of the research questions and
+prior work.]
+
+## Limitations and Future Directions
+
+[Placeholder: Discuss the model's main simplifications and the extensions they
+suggest.]
+
+## Conclusion
+
+[Placeholder: Summarize the paper's main contributions.]
