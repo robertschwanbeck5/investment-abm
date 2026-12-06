@@ -1,7 +1,9 @@
 # Virtual environment
 .env
 .venv/
-.vscode/
+.vscode/*
+!.vscode/launch.json
+!.vscode/extensions.json
 
 # Mac
 .DS_Store

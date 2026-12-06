@@ -1,14 +1,18 @@
 # investment-abm
 
 An agent-based model of circular investment among AI firms. Firms invest in
-each other, and each investee commits to spend a share `k` of the investment
-on the investor's products. After an investment phase, a demand shock hits and
-failures spread. Firm values account for cross-holdings following Elliott,
+each other, and each investee commits to spend the investment on products, a
+share `k` of it on the investor's products. After an investment phase, a
+demand shock hits and failures spread. Firm values account for cross-holdings following Elliott,
 Golub & Jackson (2014), "Financial Networks and Contagion".
 
 ## Getting started
 
-The pinned requirements were built with Python 3.15.
+The pinned requirements were built with Python 3.15. They also install on
+Python 3.12 to 3.14 (but not 3.14.1) on Windows, macOS and Linux.
+
+In VS Code, with no terminal commands, follow
+[RUN_IN_VSCODE.md](RUN_IN_VSCODE.md). From a terminal:
 
 ```bash
 python -m venv .venv
@@ -34,6 +38,8 @@ Or open the interactive dashboard in the browser (see [Dashboard](#dashboard)):
 ```bash
 solara run app.py
 ```
+
+`python app.py` starts the same dashboard.
 
 ## Code layout
 
@@ -83,9 +89,14 @@ firm, which is the simplest investment rule in the proposal.
 
 `Economy.invest` makes the investee issue new shares to the investor, at its
 book value per share, and the cash goes to the investee. In return, the
-investee commits to spend `k × amount` on the investor's products, paid in
-equal parts over the next `COMMITMENT_STEPS` (10) steps. With `k = 0` there
-are no commitments: ordinary investment, the baseline.
+investee commits to spend `spend × amount` (default `spend` = 1) on products,
+paid in equal parts over the next `COMMITMENT_STEPS` (10) steps. A share `k`
+of that spending buys the investor's products, which makes the deal circular;
+the rest goes to suppliers outside the network. With `spend` fixed, `k`
+changes who is paid, not how much is spent: `k = 0` is the baseline, the same
+spending with none of it circular. (The earlier rule, where the investee spent
+`k × amount` on the investor and nothing otherwise, is `spend = k` with
+`k = 1`.)
 
 Outside investors never sell, so every firm always has some outside holders.
 
@@ -107,7 +118,9 @@ have several commitments at once, so `commitments` is a MultiDiGraph.
 
 A stake edge from i to j together with a commitment edge from j back to i is a
 circular deal. Under the current rule an investee buys only from its own
-investors, so every commitment edge has a matching stake edge.
+investors, so every commitment edge has a matching stake edge. Purchases from
+outside suppliers are not part of the network; they are kept in
+`Economy.outside_purchases`.
 
 `Economy.cross_holdings()` and `Economy.purchases()` turn the two graphs into
 matrices with `nx.to_numpy_array` whenever firms are revalued. A firm's
@@ -115,17 +128,30 @@ circular revenue is the weighted in-degree of its node in `commitments`.
 
 ### Valuation
 
-A firm's own value is its cash plus `MULTIPLE` (10) times its revenue per step:
+A firm's own value is its cash, plus `MULTIPLE` (10) times its end-user revenue
+per step, plus the value of the commitments other firms owe it, minus the
+value of the commitments it owes:
 
 ```text
-own value = cash + MULTIPLE * (end-user revenue + circular revenue)
+own value = cash + MULTIPLE * end-user revenue + commitments owed to it - commitments it owes
 ```
 
 Circular revenue is what other firms have committed to pay per step, the
-total `per_step` on a firm's incoming commitment edges. It counts
-in value from the step the commitment is signed, as a valuation based on
-contracted revenue would. Keeping the two kinds of revenue apart shows how much
-of a firm's value depends on circular flows.
+total `per_step` on a firm's incoming commitment edges. It counts in value
+from the step the commitment is signed. `commitment_valuation` sets how a
+commitment is valued:
+
+- `"recurring"` (default): like end-user revenue, at `MULTIPLE` times its
+  payment per step until the last payment. The buyer books nothing for what it
+  owes.
+- `"contracted"`: only the payments still due, discounted at `1 / MULTIPLE`
+  per step (the rate at which `MULTIPLE` is the value of revenue that never
+  ends). The buyer books the same amount as a liability, for purchases from
+  other firms and from outside suppliers alike.
+
+Keeping the two kinds of revenue apart shows how much of a firm's value depends
+on circular flows, and comparing the two valuations shows how much of that, and
+of the contagion, comes from valuing circular revenue as if it recurred.
 
 Because firms hold each other, book values `V` are solved together:
 
@@ -157,7 +183,9 @@ values just before the shock:
 - A firm that fails loses `failure_cost` (default 0.3) times its pre-shock
   book value (`b` above).
 - A firm that fails cancels its purchase commitments, so each firm it was
-  buying from loses `MULTIPLE` times that revenue (`L = MULTIPLE * R` above).
+  buying from loses the value of what it was still owed (`L` above): `MULTIPLE`
+  times that revenue under recurring valuation, the payments still due under
+  contracted valuation. The failed firm's own commitments stay on its books.
 
 Losses reach other firms along both graphs: through ownership edges, as in
 EGJ, and through cancelled commitment edges. Failures are found in waves until
@@ -184,22 +212,28 @@ and, for each firm, `book_value`, `end_user_revenue`, `circular_revenue`,
 
 ## Experiment
 
-`python experiment.py` runs the model for `k` = 0, 0.25, 0.5, 0.75 and 1, with
-20 seeds each, and prints the mean of each outcome by `k`. It saves to
-`results/`:
+`python experiment.py` runs the model for both commitment valuations, for `k` =
+0, 0.25, 0.5, 0.75 and 1, with 200 seeds each (about a minute), and prints the
+mean of each outcome by valuation and `k`. Runs with the same seed make the
+same investment choices and shock the same firms at every `k` and valuation,
+so they can be compared seed by seed. Failures are rare events: with 20 seeds,
+the effect of `k` on failures came out about twice its 200-seed size. It saves
+to `results/`:
 
 - `runs.csv`: one row per run, with growth, inflation, circular share and
   concentration at the end of the investment phase, and failures, contagion
   failures, waves and value lost after the shock;
 - `firms.csv`: one row per firm per run, with its growth, circular share,
   and whether it was shocked and failed;
-- `outcomes_by_k.png`: four outcomes plotted against `k`.
+- `outcomes_by_k.png`: six outcomes plotted against `k`, one line per
+  valuation.
 
 ## Dashboard
 
-`solara run app.py` opens a Mesa dashboard in the browser. The sidebar has
-play, step and reset controls and the model parameters, which take effect on
-Reset.
+`solara run app.py` (or `python app.py`) opens a Mesa dashboard in the
+browser. The sidebar has play, step and reset controls and the model
+parameters, which take effect on Reset. Render Interval sets how many steps
+each Step or play tick takes; steps after the shock do nothing.
 
 Page 0 shows a run as it goes:
 
@@ -210,7 +244,8 @@ Page 0 shows a run as it goes:
   circular deal shows as a loop. Failed firms are red and shocked firms have a
   dark ring.
 - **Firm book value by source**: cash, end-user revenue value, circular revenue
-  value and stakes in other firms, with failure losses below zero.
+  value and stakes in other firms, with commitments owed (under contracted
+  valuation) and failure losses below zero.
 - **Economy over time**: the collected data.
 
 Page 1 lists the firms in a table.
@@ -226,8 +261,11 @@ settled in testing. The current choices:
 - Investment is random: random firm, fixed share of cash.
 - New shares are priced at the investee's book value per share.
 - Purchases are pure cost to the buyer: they don't raise its end-user revenue.
-  Together with `MARGIN`, this means circular deals use up cash, so total
-  value grows more slowly as `k` rises.
-- Circular revenue is valued at the same multiple as end-user revenue.
+  With spending fixed across `k`, this no longer biases the comparison, but it
+  sets the level of growth: under contracted valuation, total value shrinks
+  during the investment phase at `k = 0`.
+- Under recurring valuation, circular revenue is valued at the same multiple as
+  end-user revenue. Contracted valuation is the alternative.
+- A failed firm's own commitments stay on its books; only its sellers lose.
 - Only a failed buyer stops paying. A shocked firm that survives keeps paying.
 - The shock is one step and ends the run, as in EGJ's one-shot cascade.

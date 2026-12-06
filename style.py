@@ -6,7 +6,14 @@ Importing this module applies the style to every Matplotlib figure.
 import matplotlib as mpl
 
 # Series colors in a fixed order, plus a red reserved for failures.
-BLUE, ORANGE, GREEN, VIOLET, RED = "#2a78d6", "#eb6834", "#1baf7a", "#8a5cd0", "#d03b3b"
+BLUE, ORANGE, GREEN, VIOLET, MAGENTA, RED = (
+    "#2a78d6",
+    "#eb6834",
+    "#1baf7a",
+    "#8a5cd0",
+    "#ee7fac",
+    "#d03b3b",
+)
 TEXT, MUTED = "#52514e", "#898781"
 
 # Light gridlines, no top or right spines, left-aligned titles, no legend frames.

@@ -1,11 +1,15 @@
 """Interactive dashboard for the economy, built on Mesa's SolaraViz.
 
-Run it with ``solara run app.py``. Page 0 shows a run as it goes: its phase,
-the network of stakes and purchase commitments, each firm's value by source
-and economy-wide measures over time. Page 1 lists the firms in a table.
+Run it with ``solara run app.py``, or run this file directly (``python
+app.py``, or VS Code's Run button), which starts the same server. Page 0 shows
+a run as it goes: its phase, the network of stakes and purchase commitments,
+each firm's value by source and economy-wide measures over time. Page 1 lists
+the firms in a table.
 """
 
 from __future__ import annotations
+
+import sys
 
 import networkx as nx
 import numpy as np
@@ -17,15 +21,26 @@ from matplotlib.ticker import MaxNLocator
 from mesa.visualization import Slider, SolaraViz
 from mesa.visualization.utils import update_counter
 
-from model import MULTIPLE, Economy
-from style import BLUE, GREEN, MUTED, ORANGE, RED, TEXT, VIOLET
+from model import MULTIPLE, VALUATIONS, Economy
+from style import BLUE, GREEN, MAGENTA, MUTED, ORANGE, RED, TEXT, VIOLET
+
+# Color follows each source of value, whichever sources a chart shows.
+SOURCE_COLORS = {
+    "Cash": BLUE,
+    "End-user revenue value": ORANGE,
+    "Circular revenue value": GREEN,
+    "Stakes in firms": VIOLET,
+    "Commitments owed": MAGENTA,
+    "Failure losses": RED,
+}
 
 
 def firm_table(model: Economy) -> pd.DataFrame:
     """Return one row per firm with its values and the sources of its book value.
 
-    Book value is cash, plus the value of end-user and circular revenue, plus
-    stakes in other firms, minus losses from failures.
+    Book value is cash, plus the value of end-user revenue and of purchases
+    other firms owe, plus stakes in other firms, minus purchases the firm owes
+    (booked only under contracted valuation) and losses from failures.
     """
     valuation = model.valuation
     stakes = model.cross_holdings() @ valuation.book
@@ -37,10 +52,9 @@ def firm_table(model: Economy) -> pd.DataFrame:
             "End-user revenue value": [
                 MULTIPLE * firm.end_user_revenue for firm in model.firms
             ],
-            "Circular revenue value": [
-                MULTIPLE * firm.circular_revenue for firm in model.firms
-            ],
+            "Circular revenue value": model.circular_values,
             "Stakes in firms": stakes,
+            "Commitments owed": model.commitments_owed,
             # Clipped at 0 to drop rounding noise when no firm has failed.
             "Failure losses": np.clip(model.own_values + stakes - valuation.book, 0, None),
             "Shocked": [firm.shocked for firm in model.firms],
@@ -57,7 +71,9 @@ def RunStatus(model: Economy) -> None:
     if model.running:
         text = (
             f"**Investment phase**, step {model.steps} of {model.invest_steps}, "
-            f"with k = {model.k:g}. The shock hits at step {model.invest_steps + 1}."
+            f"with k = {model.k:g}, spend = {model.spend:g} and "
+            f"{model.commitment_valuation} valuation of commitments. "
+            f"The shock hits at step {model.invest_steps + 1}."
         )
     else:
         hit = ", ".join(f"F{firm.index}" for firm in model.firms if firm.shocked)
@@ -69,7 +85,10 @@ def RunStatus(model: Economy) -> None:
             if failed
             else "No firm failed"
         )
-        text = f"**Shock** at step {model.steps} hit {hit}. {outcome}. The run is over."
+        text = (
+            f"**Shock** at step {model.invest_steps + 1} hit {hit}. {outcome}. "
+            "The run is over."
+        )
     with solara.Card("Run", margin=0):
         solara.Markdown(text)
 
@@ -80,7 +99,8 @@ def Network(model: Economy) -> None:
 
     A stake points from the investor to the firm it holds. A purchase
     commitment points from the buyer to the seller, so a circular deal shows
-    as a loop between two firms.
+    as a loop between two firms. Purchases from outside suppliers are not
+    drawn.
     """
     update_counter.get()
     firms = list(model.firms)
@@ -170,12 +190,16 @@ def Network(model: Economy) -> None:
 
 @solara.component
 def FirmValues(model: Economy) -> None:
-    """Draw each firm's book value as stacked sources, with failure losses below 0."""
+    """Draw each firm's book value as stacked sources, with deductions below 0."""
     update_counter.get()
     table = firm_table(model)
-    sources = table[
-        ["Cash", "End-user revenue value", "Circular revenue value", "Stakes in firms"]
-    ].assign(**{"Failure losses": -table["Failure losses"]})
+    deductions = ["Commitments owed", "Failure losses"]
+    sources = table[list(SOURCE_COLORS)].assign(
+        **{name: -table[name] for name in deductions}
+    )
+    if model.commitment_valuation == "recurring":
+        # Nothing is booked as owed, so leave the empty series out of the legend.
+        sources = sources.drop(columns="Commitments owed")
 
     fig = Figure()
     ax = fig.subplots()
@@ -183,7 +207,7 @@ def FirmValues(model: Economy) -> None:
     sources.plot.bar(
         stacked=True,
         ax=ax,
-        color=[BLUE, ORANGE, GREEN, VIOLET, RED],
+        color=[SOURCE_COLORS[name] for name in sources.columns],
         width=0.7,
         edgecolor="white",
         linewidth=1,
@@ -250,7 +274,14 @@ def FirmTable(model: Economy) -> None:
 
 model_params = {
     "seed": {"type": "InputText", "value": 42, "label": "Random seed"},
-    "k": Slider("k: share of investment spent back", 0.5, 0.0, 1.0, 0.05),
+    "k": Slider("k: share of spending bought from the investor", 0.5, 0.0, 1.0, 0.05),
+    "spend": Slider("Spending per unit invested", 1.0, 0.0, 1.0, 0.05),
+    "commitment_valuation": {
+        "type": "Select",
+        "value": "recurring",
+        "values": list(VALUATIONS),
+        "label": "Value commitments as",
+    },
     "num_firms": Slider("Firms", 10, 2, 30, 1),
     "invest_steps": Slider("Investment steps", 50, 10, 200, 10),
     "invest_prob": Slider("Chance to invest per step", 0.2, 0.0, 1.0, 0.05),
@@ -274,3 +305,10 @@ page = SolaraViz(
     name="Circular investment ABM",
 )
 page  # noqa: B018
+
+# Run directly rather than by the Solara server (which also runs this file as
+# __main__, but only after loading solara.server.app): start the server here.
+if __name__ == "__main__" and "solara.server.app" not in sys.modules:
+    from solara.__main__ import cli
+
+    cli(["run", __file__])

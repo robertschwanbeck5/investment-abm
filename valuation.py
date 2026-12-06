@@ -5,7 +5,8 @@ checked on its own.
 
 Notation, for n firms:
     C       cross-holdings: C[i, j] is the fraction of firm j held by firm i
-    direct  each firm's own value (EGJ's Dp): cash plus the value of revenue
+    direct  each firm's own value (EGJ's Dp): cash plus the value of revenue,
+            less any purchase commitments it owes that are valued
     f       failures: f_i is 1 once firm i has failed, else 0
     b       failure costs: firm i loses b_i once it fails
     L       lost purchases: L[i, j] is the value firm i loses when firm j
