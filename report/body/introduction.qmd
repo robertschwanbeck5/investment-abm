@@ -1,0 +1,10 @@
+<!-- APA style gives the introduction no heading. -->
+
+[Placeholder: Introduce circular investment among artificial intelligence
+firms, why it matters for firm valuation and financial stability, and the gap
+this paper addresses.]
+
+[Placeholder: State the research questions: (1) how the degree of circularity
+affects firm valuations after a shortfall in end-user demand, and (2) how the
+integration and diversification of cross-holdings shape the size of failure
+cascades.]

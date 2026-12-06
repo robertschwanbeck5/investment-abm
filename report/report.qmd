@@ -1,0 +1,76 @@
+---
+title: |
+  Firm Valuation and Financial Contagion in Circular Investment Networks:\
+  An Agent-Based Model
+shorttitle: "Contagion in Circular Investment Networks"
+author:
+  - name: Samantha R. Lawrence
+    corresponding: true
+    email: slawre2@gmu.edu
+    affiliations:
+      - id: gmu
+        name: George Mason University
+        department: Department of Computational and Data Sciences
+  - name: Robert C. Schwanbeck
+    email: rschwanb@gmu.edu
+    affiliations:
+      - ref: gmu
+  - name: Thomas J. Bischoff
+    email: tbischof@gmu.edu
+    orcid: 0009-0000-0940-312X
+    affiliations:
+      - ref: gmu
+course: "CSS 600: Introduction to Computational Social Science"
+professor: "Professor Dale Rothman"
+duedate: "December 14, 2026"
+author-note:
+  disclosures:
+    related-report: >-
+      This paper was prepared for CSS 600: Introduction to Computational
+      Social Science (Professor Dale Rothman), due December 14, 2026.
+abstract: |
+  [Placeholder abstract; revise once the write-up is complete]\
+  In recent years, leading artificial intelligence (AI) firms have invested
+  heavily in one another, often on the condition that the firm receiving the
+  investment purchases the investor's products. These circular arrangements
+  can raise reported revenue and valuations, and they may transmit losses
+  across firms when end-user demand weakens. We are developing an agent-based
+  model to examine how circular investment affects firm valuation and
+  financial fragility. In the model, firms hold equity stakes in one another
+  and shares of revenue-generating primitive assets, and their values account
+  for cross-holdings following @elliott2014. Asset revenue follows a
+  geometric Brownian motion that can be calibrated to financial data. After
+  an investment phase, a demand shock reduces asset revenue, and failures
+  spread through equity stakes and purchase commitments. We will vary the
+  degree of circularity and the integration and diversification of
+  cross-holdings and measure valuation growth, concentration, and the extent
+  of cascading failures. Findings are forthcoming.
+keywords: [agent-based modeling, financial networks, circular investment, financial contagion]
+bibliography: references.bib
+floatsintext: true
+format:
+  apaquarto-pdf:
+    documentmode: man
+execute:
+  echo: false
+  warning: false
+---
+
+{{< include body/introduction.qmd >}}
+
+{{< include body/background.qmd >}}
+
+{{< include body/method.qmd >}}
+
+{{< include body/results.qmd >}}
+
+{{< include body/discussion.qmd >}}
+
+{{< pagebreak >}}
+
+# References
+
+::: {#refs}
+:::
+
+{{< include appendix/technical-annex.qmd >}}
