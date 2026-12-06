@@ -7,7 +7,7 @@ import numpy as np
 from mesa import Model
 from mesa.datacollection import DataCollector
 
-from agents import Firm
+from firms import Firm
 from valuation import solve_values
 
 MULTIPLE = 10.0  # firm value per unit of end-user revenue per step
@@ -169,7 +169,6 @@ class Economy(Model):
 
     def pay_commitments(self) -> None:
         """Each buyer pays one step of each of its commitments.
-
         The payment moves cash from the buyer to the seller in full, and what
         the buyer still owes the seller shrinks by the same amount, so neither
         firm's value changes. A commitment's edge is removed once it is paid

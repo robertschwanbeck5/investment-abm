@@ -86,12 +86,15 @@ class Firm(Agent):
         proportional to its book value, the value its shares are priced at,
         as a value-weighted portfolio would. Larger firms attract more
         investment and grow larger (preferential attachment). With it off, it
-        picks a firm at random, the proposal's test rule.
+        picks a firm at random, the proposal's test rule. Failed firms
+        neither invest nor receive investment.
         """
         model = self.model
-        if self.random.random() >= model.invest_prob:
+        if self.failed or self.random.random() >= model.invest_prob:
             return
-        others = [firm for firm in model.firms if firm is not self]
+        others = [firm for firm in model.firms if firm is not self and not firm.failed]
+        if not others:
+            return
         if model.invest_by_value:
             values = [firm.book_value for firm in others]
             target = self.random.choices(others, weights=values)[0]

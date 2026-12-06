@@ -55,6 +55,7 @@ def solve_values(
     thresholds: np.ndarray | None = None,
     failure_costs: np.ndarray | None = None,
     owed: np.ndarray | None = None,
+    failed: np.ndarray | None = None,
 ) -> Valuation:
     """Solve firm values, applying failures when thresholds are given.
 
@@ -73,6 +74,8 @@ def solve_values(
         failure_costs: Value each firm loses once it fails.
         owed: ``O[i, j]`` is what firm j still owes firm i. When j fails, i
             loses it and j no longer owes it. None means no debts.
+        failed: Firms that have already failed. They stay failed, and only
+            new failures count as waves. None means none have.
 
     Returns:
         The firms' book and market values, share prices and failures.
@@ -81,7 +84,7 @@ def solve_values(
     costs = np.zeros(n) if failure_costs is None else failure_costs
     owed = np.zeros((n, n)) if owed is None else owed
     outside_fraction = 1.0 - C.sum(axis=0)
-    failed = np.zeros(n, dtype=bool)
+    failed = np.zeros(n, dtype=bool) if failed is None else failed.copy()
     waves = 0
     while True:
         cancelled = owed * failed  # debts of failed buyers

@@ -1,7 +1,7 @@
 """Compare runs across values of k, the share of each investment spent back.
 
 Run it with ``python experiment.py``. For every k and seed, it runs the model
-through the investment phase and the shock. Then it:
+through the investment phase, the shock and the steps after it. Then it:
 
 - prints the mean outcome for each k,
 - saves one row per run to ``results/runs.csv``,
@@ -32,12 +32,15 @@ def run_once(k: float, seed: int) -> tuple[dict, pd.DataFrame]:
 
     Growth, inflation, circular share, concentration, integration and
     diversification are measured at the end of the investment phase. Failures and value lost are measured after
-    the shock.
+    the shock. Failures are also measured at the end of the run, with ``_end``
+    names, since firms can keep failing after the shock.
     """
     model = Economy(k=k, seed=seed)
     model.run_model()
     data = model.datacollector.get_model_vars_dataframe()
-    start, before, after = data.iloc[0], data.iloc[-2], data.iloc[-1]
+    shock_step = model.invest_steps + 1
+    start, before, after = data.iloc[0], data.iloc[shock_step - 1], data.iloc[shock_step]
+    final = data.iloc[-1]
     run = {
         "k": k,
         "seed": seed,
@@ -52,10 +55,14 @@ def run_once(k: float, seed: int) -> tuple[dict, pd.DataFrame]:
         "contagion_failures": after.contagion_failures,
         "waves": after.waves,
         "value_lost": 1.0 - after.market_value / before.market_value,
+        "failures_end": final.failures,
+        "contagion_failures_end": final.contagion_failures,
+        "waves_end": final.waves,
     }
     agents = model.datacollector.get_agent_vars_dataframe()
-    first, last, end = (
-        agents.xs(step, level="Step") for step in (0, model.invest_steps, model.steps)
+    first, last, end, final = (
+        agents.xs(step, level="Step")
+        for step in (0, model.invest_steps, shock_step, model.steps)
     )
     firms = pd.DataFrame(
         {
@@ -65,19 +72,26 @@ def run_once(k: float, seed: int) -> tuple[dict, pd.DataFrame]:
             "circular_share": last.circular_share,
             "shocked": end.shocked,
             "failed": end.failed,
+            "failed_end": final.failed,
         }
     )
     return run, firms
 
 
-def draw(ax: Axes, runs: pd.DataFrame, column: str, color: str, label: str) -> None:
-    """Plot the mean of ``column`` for each k, shading the middle half of runs."""
+def draw(
+    ax: Axes, runs: pd.DataFrame, column: str, color: str, label: str, ls: str = "-"
+) -> None:
+    """Plot the mean of ``column`` for each k, shading the middle half of runs.
+
+    Dashed lines get no band, to keep the chart readable.
+    """
     by_k = runs.groupby("k")[column]
     mean = by_k.mean()
-    ax.fill_between(
-        mean.index, by_k.quantile(0.25), by_k.quantile(0.75), color=color, alpha=0.15, lw=0
-    )
-    ax.plot(mean.index, mean, color=color, marker="o", markersize=5, label=label)
+    if ls == "-":
+        ax.fill_between(
+            mean.index, by_k.quantile(0.25), by_k.quantile(0.75), color=color, alpha=0.15, lw=0
+        )
+    ax.plot(mean.index, mean, color=color, ls=ls, marker="o", markersize=5, label=label)
 
 
 def plot(runs: pd.DataFrame) -> Figure:
@@ -102,10 +116,12 @@ def plot(runs: pd.DataFrame) -> Figure:
     draw(concentration, runs, "concentration", BLUE, "Concentration")
     concentration.set_title("Concentration of book value (Herfindahl)")
 
-    draw(failures, runs, "failures", RED, "All")
-    draw(failures, runs, "contagion_failures", ORANGE, "Not hit by the shock")
-    failures.set_title("Failed firms after the shock")
-    failures.legend(loc="upper left")
+    draw(failures, runs, "failures", RED, "All, at the shock")
+    draw(failures, runs, "contagion_failures", ORANGE, "Not hit, at the shock")
+    draw(failures, runs, "failures_end", RED, "All, at the end", ls="--")
+    draw(failures, runs, "contagion_failures_end", ORANGE, "Not hit, at the end", ls="--")
+    failures.set_title("Failed firms at the shock and at the end")
+    failures.legend(loc="upper left", handlelength=3)
 
     for ax in (concentration, failures):
         ax.set_xlabel("k")
