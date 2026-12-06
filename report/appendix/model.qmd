@@ -1,0 +1,24 @@
+# Model Design {#apx-a}
+
+[Placeholder: Document the original model, purpose, modifications,
+initialization, testing, and experiments.]
+
+## Testing
+
+```{python}
+#| echo: false
+import numpy as np
+
+C = np.array([[0.0, 0.2, 0.1],
+              [0.3, 0.0, 0.2],
+              [0.1, 0.2, 0.0]])
+D, p = np.eye(3), np.ones(3)
+
+V = np.linalg.solve(np.eye(3) - C, D @ p)
+v = np.diag(1 - C.sum(axis=0)) @ V
+v.round(3)
+```
+
+Using @eq-market, total market value is `{python} f"{v.sum():.2f}"`, the same as
+total primitive asset value ($\mathbf{1}^\top p = 3$): cross-holdings move value
+around but do not create it.
