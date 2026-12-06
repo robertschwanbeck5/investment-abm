@@ -71,7 +71,7 @@ for some firms, and failures cascade.
 
 After the shock, steps run as in the investment phase until `total_steps`
 (default 100). Thresholds stay at their pre-shock levels, so more firms can fail
-later. A failed firm stays failed and is frozen: it earns no end-user revenue,
+later. A failed firm stays failed and is frozen: it earns no asset revenue,
 its purchase commitments are cancelled, and it neither invests nor receives
 investment.
 
@@ -272,4 +272,4 @@ settled in testing. The current choices:
 - Only a failed buyer stops paying. A shocked firm that survives keeps paying.
 - The shock is one step. Firms carry on after it until `total_steps`.
 - A failed firm keeps receiving payments others committed to it, and its
-  end-user revenue still counts in its value, less its failure cost.
+  asset holdings still count in its value, less its failure cost.

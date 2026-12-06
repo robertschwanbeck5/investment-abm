@@ -19,6 +19,7 @@ import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
+from firms import Firm
 from model import Economy
 from style import BLUE, GREEN, ORANGE, RED
 
@@ -59,7 +60,7 @@ def run_once(k: float, seed: int) -> tuple[dict, pd.DataFrame]:
         "contagion_failures_end": final.contagion_failures,
         "waves_end": final.waves,
     }
-    agents = model.datacollector.get_agent_vars_dataframe()
+    agents = model.datacollector.get_agenttype_vars_dataframe(Firm)
     first, last, end, final = (
         agents.xs(step, level="Step")
         for step in (0, model.invest_steps, shock_step, model.steps)

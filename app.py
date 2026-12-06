@@ -17,14 +17,14 @@ from matplotlib.ticker import MaxNLocator
 from mesa.visualization import Slider, SolaraViz
 from mesa.visualization.utils import update_counter
 
-from model import MULTIPLE, Economy
+from model import Economy
 from style import BLUE, GREEN, MUTED, ORANGE, RED, TEXT, VIOLET
 
 
 def firm_table(model: Economy) -> pd.DataFrame:
     """Return one row per firm with its values and the sources of its book value.
 
-    Book value is cash, plus the value of end-user revenue, plus what other
+    Book value is cash, plus the value of asset holdings, plus what other
     firms still owe it, minus what it still owes them, plus stakes in other
     firms, minus losses from failures.
     """
@@ -35,9 +35,7 @@ def firm_table(model: Economy) -> pd.DataFrame:
             "Book": valuation.book,
             "Market": valuation.market,
             "Cash": [firm.cash for firm in model.firms],
-            "End-user revenue value": [
-                MULTIPLE * firm.end_user_revenue for firm in model.firms
-            ],
+            "Asset value": [firm.asset_value for firm in model.firms],
             "Owed to firm": [firm.owed_to for firm in model.firms],
             "Owed by firm": [firm.owed_by for firm in model.firms],
             "Stakes in firms": stakes,
@@ -175,7 +173,7 @@ def FirmValues(model: Economy) -> None:
     update_counter.get()
     table = firm_table(model)
     sources = table[
-        ["Cash", "End-user revenue value", "Owed to firm", "Stakes in firms"]
+        ["Cash", "Asset value", "Owed to firm", "Stakes in firms"]
     ].assign(
         **{
             "Owed by firm": -table["Owed by firm"],
@@ -268,7 +266,7 @@ model_params = {
         "label": "Invest in proportion to value (off: at random)",
     },
     "shock_size": Slider("Revenue lost in the shock", 0.8, 0.0, 1.0, 0.05),
-    "shock_share": Slider("Share of firms shocked", 0.3, 0.0, 1.0, 0.1),
+    "shock_share": Slider("Share of assets shocked", 0.3, 0.0, 1.0, 0.1),
     "threshold": Slider("Failure threshold", 0.8, 0.5, 1.0, 0.01),
 }
 
