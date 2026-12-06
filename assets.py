@@ -66,3 +66,7 @@ class Asset(Agent):
         """
         drift = self.growth - 0.5 * self.volatility**2
         self.revenue *= math.exp(drift + self.volatility * self.rng.normal())
+
+    def shock(self, size: float) -> None:
+        """Lose ``size`` (a share, 0 to 1) of revenue."""
+        self.revenue *= 1.0 - size

@@ -1,4 +1,4 @@
-"""Firms, the model's only agents.
+"""Firms, which hold assets and invest in each other.
 
 An agent method changes only that agent's own attributes. Anything that
 changes two firms at once, such as an investment or a purchase, is a method on
@@ -16,12 +16,14 @@ if TYPE_CHECKING:
 
 
 class Firm(Agent):
-    """An AI firm with end-user revenue, cash and stakes in other firms.
+    """An AI firm with stakes in assets, cash and stakes in other firms.
+
+    The model tracks which assets the firm holds, in ``model.asset_ownership``.
+    The firm earns its share of each asset's end-user revenue.
 
     Args:
         model: The economy the firm belongs to.
         index: The firm's row and column in the model's matrices.
-        end_user_revenue: Revenue per step from end users, outside the network.
         cash: Starting cash.
         total_shares: Shares issued. Outside investors hold all of them at
             the start.
@@ -31,16 +33,41 @@ class Firm(Agent):
         self,
         model: Economy,
         index: int,
-        end_user_revenue: float,
         cash: float,
         total_shares: float = 100.0,
     ) -> None:
         super().__init__(model)
         self.index = index
-        self.end_user_revenue = end_user_revenue
         self.cash = cash
         self.total_shares = total_shares
         self.shocked = False
+
+    @property
+    def asset_revenue(self) -> float:
+        """Return the firm's share of its assets' end-user revenue per step.
+
+        Each asset contributes its revenue times the fraction of its shares
+        the firm holds.
+        """
+        return sum(
+            shares / asset.total_shares * asset.revenue
+            for _, asset, shares in self.model.asset_ownership.out_edges(
+                self, data="shares"
+            )
+        )
+
+    @property
+    def asset_value(self) -> float:
+        """Return the value of the firm's asset holdings, EGJ's (Dp)_i.
+
+        Each holding is worth its shares times the asset's share price.
+        """
+        return sum(
+            shares * asset.share_price
+            for _, asset, shares in self.model.asset_ownership.out_edges(
+                self, data="shares"
+            )
+        )
 
     @property
     def circular_revenue(self) -> float:
@@ -72,11 +99,6 @@ class Firm(Agent):
     @property
     def failed(self) -> bool:
         return bool(self.model.valuation.failed[self.index])
-
-    def shock(self, size: float) -> None:
-        """Lose ``size`` (a share, 0 to 1) of end-user revenue."""
-        self.end_user_revenue *= 1.0 - size
-        self.shocked = True
 
     def step(self) -> None:
         """Maybe invest ``invest_share`` of cash in another firm.

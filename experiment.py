@@ -19,6 +19,7 @@ import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
+from firms import Firm
 from model import Economy
 from style import BLUE, GREEN, ORANGE, RED
 
@@ -53,7 +54,7 @@ def run_once(k: float, seed: int) -> tuple[dict, pd.DataFrame]:
         "waves": after.waves,
         "value_lost": 1.0 - after.market_value / before.market_value,
     }
-    agents = model.datacollector.get_agent_vars_dataframe()
+    agents = model.datacollector.get_agenttype_vars_dataframe(Firm)
     first, last, end = (
         agents.xs(step, level="Step") for step in (0, model.invest_steps, model.steps)
     )

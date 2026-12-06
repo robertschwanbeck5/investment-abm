@@ -6,7 +6,7 @@ checked on its own.
 Notation, for n firms:
     C       cross-holdings: C[i, j] is the fraction of firm j held by firm i
     direct  each firm's own value before failures: cash plus the value of
-            end-user revenue (together EGJ's Dp), plus what other firms owe
+            its asset holdings (together EGJ's Dp), plus what other firms owe
             it, minus what it owes them
     f       failures: f_i is 1 once firm i has failed, else 0
     b       failure costs: firm i loses b_i once it fails
