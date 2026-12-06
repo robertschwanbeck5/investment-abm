@@ -1,24 +1,194 @@
-# Model Design {#apx-a}
+# Initialization {#apx-initialization}
 
-[Placeholder: Document the original model, purpose, modifications,
-initialization, testing, and experiments.]
+[Placeholder: Describe the remaining initial conditions: the number of firms
+and each firm's initial holding of all shares of one asset.]
 
-## Testing
+Each firm issues 100 shares (`FIRM_SHARES` in `model.py`), all held by
+outside investors at the start. As
+with the $N_k$ shares of an asset, this number is a normalization: it sets the
+share price but not the value of any holding.
 
-```{python}
-#| echo: false
-import numpy as np
+## Calibration
 
-C = np.array([[0.0, 0.2, 0.1],
-              [0.3, 0.0, 0.2],
-              [0.1, 0.2, 0.0]])
-D, p = np.eye(3), np.ones(3)
+We calibrate the asset parameters in @tbl-asset and the firms' starting cash
+to the public firms in recent
+circular investment deals among artificial intelligence (AI) firms: Nvidia,
+Microsoft, Oracle, AMD, Broadcom, Amazon, Alphabet, and Meta. Their quarterly
+revenue comes from the financial statements they file with the U.S. Securities
+and Exchange Commission, as reported in its EDGAR XBRL database [@sec2026].
+Firms report fourth-quarter revenue only as part of the fiscal year, so we
+compute it as annual revenue minus the first three quarters. CoreWeave, also a
+party to these deals, is excluded because its filings cover only 11 quarters.
+One model step is one quarter, and money is in billions of US dollars.
+@tbl-calibration summarizes the calibrated values, which are constants in
+`model.py`, and @tbl-firms reports the estimates for each firm.
 
-V = np.linalg.solve(np.eye(3) - C, D @ p)
-v = np.diag(1 - C.sum(axis=0)) @ V
-v.round(3)
-```
+| Parameter | Symbol | Constant | Value | Basis |
+|-----------|--------|----------|------:|-------|
+| Mean initial revenue | $\bar{R}_0$ | `MEAN_REVENUE` | 74 | Mean revenue of the eight firms [@sec2026] |
+| Spread of initial log revenue | $s_R$ | `REVENUE_SPREAD` | 1.0 | Spread of the firms' log revenue [@sec2026]; Zipf's law [@axtell2001] |
+| Revenue multiple | $M_k$ | `REVENUE_MULTIPLE` | 50 | Industry revenue multiples [@damodaran2026sales] |
+| Expected growth rate | $g_k$ | `GROWTH` | 0.03 | The firms' revenue growth [@sec2026], adjusted for persistence [@chan2003; @damodaran2026growth] |
+| Volatility | $\sigma_k$ | `VOLATILITY` | 0.04 | The firms' revenue volatility [@sec2026; @comin2005] |
+| Starting cash | $C_0$ | `START_CASH` | 82 | Mean cash of the eight firms [@sec2026; @bates2009; @damodaran2026cash] |
 
-Using @eq-market, total market value is `{python} f"{v.sum():.2f}"`, the same as
-total primitive asset value ($\mathbf{1}^\top p = 3$): cross-holdings move value
-around but do not create it.
+: Calibrated Parameters {#tbl-calibration apa-note="Revenue is in billions of US dollars per quarter, and cash in billions of US dollars. $g_k$ and $\sigma_k$ are per quarter."}
+
+| Firm | Revenue | $\hat{g}$ | $\hat{\sigma}$ | Annual growth |
+|------|--------:|----------:|---------------:|--------------:|
+| Amazon | 199.4 | 0.030 | 0.023 | 12.9% |
+| Alphabet | 117.8 | 0.034 | 0.025 | 14.5% |
+| Microsoft | 86.6 | 0.036 | 0.027 | 15.4% |
+| Nvidia | 75.7 | 0.150 | 0.176 | 82.4% |
+| Meta | 60.4 | 0.041 | 0.038 | 17.7% |
+| Broadcom | 22.3 | 0.077 | 0.082 | 36.1% |
+| Oracle | 17.9 | 0.035 | 0.027 | 14.9% |
+| AMD | 11.4 | 0.061 | 0.099 | 27.9% |
+| Median | 68.1 | 0.038 | 0.032 | 16.6% |
+
+: Revenue, Growth, and Volatility of Eight AI Firms {#tbl-firms apa-note="Revenue is the mean over the four most recent fiscal quarters, ending between October 2025 and September 2026, in billions of US dollars. $\hat g$ and $\hat\sigma$ are per quarter, estimated from seasonally adjusted quarterly revenue over the five years to September 2026. Annual growth is $\exp(4 \hat g) - 1$."}
+
+### Initial Revenue
+
+The model draws each asset's initial revenue from a lognormal distribution
+with mean $\bar{R}_0$ and log standard deviation $s_R$ (`MEAN_REVENUE` and
+`REVENUE_SPREAD` in `model.py`). Because each firm starts with one asset, these
+parameters set the initial distribution of firm size. A lognormal distribution
+results when growth is independent of size, as in Gibrat's law [@sutton1997],
+and is consistent with the geometric Brownian motion that drives revenue
+afterward.
+
+We set $\bar{R}_0 = 74$, the mean quarterly revenue of the eight firms,
+averaged over their four most recent fiscal quarters to remove seasonality
+(@tbl-firms). Revenue ranges from 11.4 for AMD to 199.4 for Amazon, and the
+standard deviation of log revenue is 1.00, so we set $s_R = 1.0$. This spread
+agrees with the distribution of firm sizes in the economy as a whole.
+@axtell2001 shows that the probability that a U.S. firm is larger than size
+$s$ is inversely proportional to $s$. Under this Zipf distribution, the
+logarithm of size among firms above any minimum size is exponentially
+distributed, with a standard deviation of 1.
+
+### Revenue Multiple
+
+An asset is worth $M_k$ times its revenue per quarter (@eq-share-price). We
+calibrate $M_k$ to market valuations through the ratio of enterprise value to
+annual revenue. In January 2026, this ratio was 15.70 for U.S. semiconductor
+firms and 11.41 for system and application software firms
+[@damodaran2026sales]. Quarterly revenue is about one fourth of annual
+revenue, so these ratios correspond to values of $M_k$ of about 63 and 46, and
+we set $M_k = 50$. Enterprise value excludes cash, so, like $M_k$, it values a
+firm's business without its cash, which the model counts separately. This is
+far above the value of about 16 for the U.S. market
+as a whole, where enterprise value was 3.97 times revenue, and reflects the
+high valuations of AI firms. Revenue multiples value firms less accurately than
+earnings multiples, because revenue does not reflect profitability until
+expenses are considered [@liu2002]. The model values assets by their revenue,
+however, so it requires a revenue multiple.
+
+Under constant expected growth, the multiple is $M_k = \pi_k / (r_k - g_k)$,
+which requires a discount rate $r_k$ above $g_k$. With $g_k = 0.03$ per quarter
+(12.7% per year), $r_k$ would have to exceed the cost of capital of 10.55% per
+year for semiconductor firms and 9.34% per year for software firms
+[@damodaran2026wacc]. Taking $r_k$ from these costs of capital (0.025 and 0.022
+per quarter) and $\pi_k = 0.2$, the share of revenue firms keep in the model,
+$M_k = 50$ instead implies long-run growth $r_k - \pi_k / M_k$ of 0.018 to
+0.021 per quarter. The market multiple therefore prices in growth that slows
+after the 50 quarters of a run, to a rate between $g_k$ and the long-run
+industry rate of 0.015 per quarter assumed by @schwartz2000.
+
+### Revenue Growth
+
+We estimate $g_k$ and $\sigma_k$ from each firm's quarterly revenue over the
+five years to September 2026, which gives 20 quarterly growth rates per firm.
+Quarterly revenue is seasonal: without adjustment, the median firm's quarterly
+log growth has a standard deviation of 0.087. We therefore apply @eq-calib
+after subtracting each fiscal quarter's mean log growth. As a check, we also
+apply it to annual log growth, $\ln(R_t / R_{t-4})$, converted to quarterly
+values as described in the Method section; an annual unit of time smooths
+seasonal effects [@schwartz2001].
+
+The median firm's revenue grew at $\hat{g} = 0.038$ per quarter, or 16.6% per
+year, and the annual check gives the same value. Growth varies widely, from
+0.030 for Amazon to 0.150 for Nvidia. We set $g_k = 0.03$, or 12.7% per year,
+below the recent rate, for two reasons. First, high growth rarely persists.
+From 1951 to 1998, the median U.S. firm's sales per share grew by 10.2% per
+year over ten years, and only one firm in ten grew faster than 18% per year
+[@chan2003]. @schwartz2000 accordingly assume that a fast-growing firm's
+revenue growth reverts to a long-run industry rate of 0.015 per quarter, with a
+half-life of about ten quarters. The investment phase lasts 50 quarters, so
+recent growth would overstate growth over a run. Second, in January 2026,
+analysts expected revenue to grow by 11.71% per year over the next five years
+for semiconductor firms and by 12.33% per year for system and application
+software firms [@damodaran2026growth], or 0.028 and 0.029 per quarter.
+
+With 20 observations, the standard error of $\hat{g}$ for the median firm is
+about $\hat{\sigma} / \sqrt{20} \approx 0.007$, so $g_k = 0.03$ lies about one
+standard error below the estimate. Because $\hat{g}$ is imprecise
+[@merton1980] and analysts' long-term forecasts tend to be too optimistic
+[@chan2003], sensitivity analyses should also consider lower values.
+
+### Revenue Volatility
+
+For the median firm, $\hat{\sigma} = 0.032$ per quarter, and the annual check
+gives 0.040. Samples of 7 and 10 years give 0.042 to 0.056 with either method.
+We set $\sigma_k = 0.04$. Volatility varies across firms, from 0.023 for Amazon
+to 0.176 for Nvidia, and is highest for the three chip makers.
+
+These firms are less volatile than most listed firms. Around 1990, the median
+U.S. listed firm's annual sales growth had a standard deviation of about 0.18
+[@comin2005], or about 0.09 per quarter. Larger firms grow more steadily
+[@stanley1996], and these are among the largest firms in the economy. Our
+value is also slightly below the 0.05 per quarter that @schwartz2000 assume for
+a stable firm.
+
+The model gives every asset the same $M_k$, $g_k$, and $\sigma_k$, although the
+firms differ widely (@tbl-firms). Drawing these parameters for each asset is a
+possible extension.
+
+### Starting Cash
+
+Each firm starts with cash $C_0$ (`START_CASH` in `model.py`). It invests part
+of this cash in other firms and pays its purchase commitments from it. As in
+@bates2009, we count marketable securities as cash. We take cash and cash
+equivalents plus short-term marketable securities from each firm's latest
+balance sheet, for fiscal quarters ending between July and September 2026
+[@sec2026]. @tbl-cash reports the result. We set $C_0 = 82$, the mean across
+the eight firms, just as $\bar{R}_0$ is their mean revenue. Starting cash is
+then 1.1 times mean quarterly revenue.
+
+| Firm | Cash | Cash / quarterly revenue | Cash / total assets |
+|------|-----:|-------------------------:|--------------------:|
+| Amazon | 114.2 | 0.57 | 9% |
+| Alphabet | 265.1 | 2.25 | 26% |
+| Microsoft | 64.5 | 0.74 | 8% |
+| Nvidia | 56.6 | 0.75 | 18% |
+| Meta | 82.5 | 1.37 | 17% |
+| Broadcom | 24.0 | 1.08 | 13% |
+| Oracle | 37.1 | 2.07 | 12% |
+| AMD | 15.8 | 1.39 | 17% |
+| Median | 60.5 | 1.22 | 15% |
+
+: Cash Holdings of Eight AI Firms {#tbl-cash apa-note="Cash is cash and cash equivalents plus short-term marketable securities at the end of each firm's latest fiscal quarter, in billions of US dollars. Quarterly revenue is the mean over the four most recent fiscal quarters."}
+
+These firms hold more cash than most firms in their industries. In January
+2026, cash and marketable securities, defined as here, were 8.5% of total
+assets for U.S. semiconductor firms, 8.4% for system and application software
+firms, and 5.8% for the market as a whole [@damodaran2026cash]. The eight
+firms together hold 15% of their total assets as cash. Relative to annual
+revenue, they hold 28%, against 16% for semiconductor firms, 21% for software
+firms, and 19% for the market. Prior research explains why. The average cash-to-assets ratio of U.S. industrial
+firms more than doubled from 1980 to 2006, because their cash flows became
+riskier and they became more R&D intensive [@bates2009]. Firms with strong
+growth opportunities and risky cash flows hold more cash, while large firms
+with easy access to capital markets hold less [@opler1999]. The eight firms
+are large, but they also grow fast and are research intensive. The seven that
+report research and development spending spent a median of 15.3% of revenue on
+it in their latest fiscal year [@sec2026], close to the 15.4% for
+semiconductor firms and 16.0% for software firms and four times the 3.7% for
+the market as a whole [@damodaran2026rd].
+
+Cash ranges from 15.8 for AMD to 265.1 for Alphabet. Because every firm in the
+model starts with the same cash, firms with small assets start with more cash
+relative to revenue than their real counterparts. Setting each firm's starting
+cash in proportion to its revenue, at 1.1 times quarterly revenue, is a
+possible extension.
