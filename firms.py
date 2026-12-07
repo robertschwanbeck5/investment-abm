@@ -1,4 +1,5 @@
-"""Firms, which hold assets and invest in each other.
+"""Firms, which hold assets and invest in each other,  following Elliott, Golub,
+& Jackson (2014).
 
 An agent method changes only that agent's own attributes. Anything that
 changes two firms at once, such as an investment or a purchase, is a method on
@@ -19,7 +20,8 @@ class Firm(Agent):
     """An AI firm with stakes in assets, cash and stakes in other firms.
 
     The model tracks which assets the firm holds, in ``model.asset_ownership``.
-    The firm earns its share of each asset's end-user revenue.
+    The firm earns its share of each asset's end-user revenue. The model sets
+    the starting values, which are constants in ``model.py``.
 
     Args:
         model: The economy the firm belongs to.
@@ -34,7 +36,7 @@ class Firm(Agent):
         model: Economy,
         index: int,
         cash: float,
-        total_shares: float = 100.0,
+        total_shares: float,
     ) -> None:
         super().__init__(model)
         self.index = index

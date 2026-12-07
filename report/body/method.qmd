@@ -4,7 +4,7 @@
 with Mesa, and its description following the ODD protocol (cite Grimm et al.,
 2020).]
 
-Technical details are given in @apx-a.
+Technical details are given in the appendix.
 
 ## Model Overview
 
@@ -31,9 +31,9 @@ $$ {#eq-market}
 Following @elliott2014, the value of each firm derives ultimately from
 a set of primitive assets $k = 1, \dots, m$. Firm $i$ holds a share $D_{ik}$ of
 asset $k$, and asset $k$ has total value $p_k$, so firm $i$'s direct holdings
-are worth $(Dp)_i$ (@eq-book). At this stage the assets are theoretical constructs
-and do not correspond to particular businesses. One model step represents one
-quarter.
+are worth $(Dp)_i$ (@eq-book). The assets do not yet correspond to particular
+businesses, but their parameters are calibrated to large AI firms
+(@apx-initialization). One model step represents one quarter.
 
 ### Share Price
 
@@ -93,13 +93,13 @@ model's seeded random number generator, so each run is reproducible.
 
 | Symbol | Description | Implementation | Default |
 |---|-----------|--------|------|
-| $R_{k,0}$ | Initial revenue per step | `Asset.revenue` | Set by the model |
-| $M_k$ | Asset value per unit of revenue per step | `Asset.multiple` | Set by the model |
+| $R_{k,0}$ | Initial revenue per step | `Asset.revenue` | Drawn by the model |
+| $M_k$ | Asset value per unit of revenue per step | `Asset.revenue_multiple` | 50 |
 | $N_k$ | Shares issued | `Asset.total_shares` | 100 |
-| $g_k$ | Expected growth rate per step, continuously compounded | `Asset.growth` | 0 |
-| $\sigma_k$ | Volatility of log growth per step | `Asset.volatility` | 0 |
+| $g_k$ | Expected growth rate per step, continuously compounded | `Asset.growth` | 0.03 |
+| $\sigma_k$ | Volatility of log growth per step | `Asset.volatility` | 0.04 |
 
-: Asset Parameters {#tbl-asset apa-note="When $g_k = \sigma_k = 0$, revenue and share price remain constant."}
+: Asset Parameters {#tbl-asset apa-note="Defaults are constants in model.py, calibrated to large AI firms, with one step a quarter and money in billions of US dollars. When $g_k = \sigma_k = 0$, revenue and share price remain constant."}
 
 ### Calibration
 
@@ -115,6 +115,8 @@ $$ {#eq-calib}
 
 Applied to a simulated series of 20,000 steps with $g = 0.03$ and
 $\sigma = 0.1$, @eq-calib yields $\hat{g} = 0.029$ and $\hat{\sigma} = 0.099$.
+@apx-initialization applies it to the revenue of large AI firms to set the
+defaults in @tbl-asset, and calibrates $R_{k,0}$ and $M_k$.
 
 Three practical issues arise in applying @eq-calib to observed data. First,
 revenue can be taken from quarterly company filings or, once assets correspond

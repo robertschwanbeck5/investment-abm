@@ -11,18 +11,28 @@ from assets import Asset
 from firms import Firm
 from valuation import solve_values
 
-MULTIPLE = 10.0  # asset value per unit of end-user revenue per step
+# Starting parameters of assets and firms, calibrated to large AI firms, with one
+# step a quarter and money in billions of US dollars. The report's
+# Initialization appendix gives the sources.
+MEAN_REVENUE = 74.0  # mean asset revenue per step at the start
+REVENUE_SPREAD = 1.0  # standard deviation of log revenue across assets
+REVENUE_MULTIPLE = 50.0  # asset value per unit of revenue per step
+GROWTH = 0.03  # expected growth of asset revenue per step, continuously compounded
+VOLATILITY = 0.04  # standard deviation of log asset revenue growth per step
+START_CASH = 82.0  # each firm's cash and marketable securities at the start
+ASSET_SHARES = 100.0  # shares each asset issues; a normalization
+FIRM_SHARES = 100.0  # shares each firm issues, all held by outside investors at the start
+
+# Other parameters, not yet calibrated.
 MARGIN = 0.2  # share of end-user revenue kept as cash; the rest pays outside costs
 COMMITMENT_STEPS = 10  # steps over which a purchase commitment is paid
-START_CASH = 1000.0  # each firm's cash at the start
-MEAN_REVENUE = 100.0  # average asset revenue per step at the start
-REVENUE_SPREAD = 0.5  # standard deviation of log revenue across assets
 
 
 class Economy(Model):
     """AI firms that invest in each other, then face a demand shock.
 
-    One step is one quarter, a firm's reporting period. Steps 1 to
+    One step is one quarter, a firm's reporting period, and money is in
+    billions of US dollars. Steps 1 to
     ``invest_steps`` are the investment phase. The step after that
     is the shock: revenue falls for some assets and failures cascade. After
     the shock, firms carry on as before until step ``total_steps``. A failed
@@ -90,13 +100,24 @@ class Economy(Model):
         self.shock_share = shock_share
         self.threshold = threshold
 
-        self.firms = tuple(Firm(self, i, START_CASH) for i in range(num_firms))
+        self.firms = tuple(
+            Firm(self, i, cash=START_CASH, total_shares=FIRM_SHARES)
+            for i in range(num_firms)
+        )
         # Revenue is lognormal across assets, with mean MEAN_REVENUE.
         revenues = MEAN_REVENUE * self.rng.lognormal(
             -0.5 * REVENUE_SPREAD**2, REVENUE_SPREAD, num_firms
         )
         self.assets = tuple(
-            Asset(self, revenue, revenue_multiple=MULTIPLE) for revenue in revenues
+            Asset(
+                self,
+                revenue,
+                revenue_multiple=REVENUE_MULTIPLE,
+                growth=GROWTH,
+                volatility=VOLATILITY,
+                total_shares=ASSET_SHARES,
+            )
+            for revenue in revenues
         )
         self.asset_ownership = nx.DiGraph()
         self.asset_ownership.add_nodes_from(self.firms + self.assets)

@@ -1,9 +1,9 @@
-"""Primitive assets, following Elliott, Golub & Jackson (2014).
+"""Primitive assets, following Elliott, Golub, & Jackson (2014).
 
-An asset earns end-user revenue each step and is divided into shares. It does
-not track who owns them. Revenue follows a geometric Brownian motion, and the
-asset's value is a fixed multiple of revenue, so its share price follows the
-same process.
+An asset generates revenue at each step and is divided into shares to accomodate
+fractional ownership. It does not track who owns each share. Revenue changes at
+each step according to geometric Brownian motion. An asset's value is a fixed
+multiple of revenue, so its share price follows the same process.
 """
 
 from __future__ import annotations
@@ -18,11 +18,15 @@ if TYPE_CHECKING:
 
 
 class Asset(Agent):
-    """A primitive asset that earns end-user revenue.
+    """A primitive asset that generates revenue.
+
+    The model sets every parameter. Their calibrated values, based on recent
+    values for large AI firms, are constants in ``model.py``, and the report's
+    Initialization appendix provides sources for them.
 
     Args:
         model: The economy the asset belongs to.
-        revenue: End-user revenue per step.
+        revenue: Revenue per step.
         revenue_multiple: Asset value per unit of revenue per step.
         growth: Expected growth rate of revenue per step, continuously compounded.
         volatility: Standard deviation of log revenue growth per step.
@@ -32,11 +36,11 @@ class Asset(Agent):
     def __init__(
         self,
         model: Economy,
-        revenue: float = 100.0,
-        revenue_multiple: float = 10.0,
-        growth: float = 0.0,
-        volatility: float = 0.0,
-        total_shares: float = 100.0,
+        revenue: float,
+        revenue_multiple: float,
+        growth: float,
+        volatility: float,
+        total_shares: float,
     ) -> None:
         super().__init__(model)
         self.revenue = revenue
