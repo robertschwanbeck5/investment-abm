@@ -6,7 +6,7 @@ from model import Economy
 
 
 def main(k: float = 0.5, seed: int = 42) -> None:
-    """Run the economy and print the start, the end of investment, and the shock.
+    """Run the economy and print the start, before and after the shock, and the end.
 
     Args:
         k: Share of each investment the investee spends back on the investor.
@@ -15,7 +15,8 @@ def main(k: float = 0.5, seed: int = 42) -> None:
     economy = Economy(k=k, seed=seed)
     economy.run_model()
     data = economy.datacollector.get_model_vars_dataframe()
-    print(data.iloc[[0, -2, -1]].to_string())
+    shock_step = economy.invest_steps + 1
+    print(data.iloc[[0, shock_step - 1, shock_step, -1]].to_string())
 
 
 if __name__ == "__main__":

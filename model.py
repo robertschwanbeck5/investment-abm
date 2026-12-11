@@ -11,21 +11,33 @@ from assets import Asset
 from firms import Firm
 from valuation import solve_values
 
-MULTIPLE = 10.0  # asset value per unit of end-user revenue per step
+# Starting parameters of assets and firms, calibrated to large AI firms, with one
+# step a quarter and money in billions of US dollars. The report's
+# Initialization appendix gives the sources.
+MEAN_REVENUE = 74.0  # mean asset revenue per step at the start
+REVENUE_SPREAD = 1.0  # standard deviation of log revenue across assets
+REVENUE_MULTIPLE = 50.0  # asset value per unit of revenue per step
+GROWTH = 0.03  # expected growth of asset revenue per step, continuously compounded
+VOLATILITY = 0.04  # standard deviation of log asset revenue growth per step
+START_CASH = 82.0  # each firm's cash and marketable securities at the start
+ASSET_SHARES = 100.0  # shares each asset issues; a normalization
+FIRM_SHARES = 100.0  # shares each firm issues, all held by outside investors at the start
+
+# Other parameters, not yet calibrated.
 MARGIN = 0.2  # share of end-user revenue kept as cash; the rest pays outside costs
 COMMITMENT_STEPS = 10  # steps over which a purchase commitment is paid
-START_CASH = 1000.0  # each firm's cash at the start
-MEAN_REVENUE = 100.0  # average asset revenue per step at the start
-REVENUE_SPREAD = 0.5  # standard deviation of log revenue across assets
 
 
 class Economy(Model):
     """AI firms that invest in each other, then face a demand shock.
 
-    One step is one quarter, a firm's reporting period. Steps 1 to
+    One step is one quarter, a firm's reporting period, and money is in
+    billions of US dollars. Steps 1 to
     ``invest_steps`` are the investment phase. The step after that
-    is the shock: revenue falls for some assets, failures cascade, and the run
-    ends.
+    is the shock: revenue falls for some assets and failures cascade. After
+    the shock, firms carry on as before until step ``total_steps``. A failed
+    firm stays failed and is frozen: it earns nothing, pays nothing, and does
+    not invest or receive investment.
 
     Each firm starts with all shares of one asset of its own, and earns its
     share of the end-user revenue of the assets it holds. Holdings are a
@@ -47,7 +59,8 @@ class Economy(Model):
         num_firms: Number of firms.
         k: Share of each investment the investee commits to spend on the
             investor's products. 0 is the baseline without circular investment.
-        invest_steps: Length of the investment phase.
+        invest_steps: Length of the investment phase before the shock.
+        total_steps: Step the run ends on.
         invest_prob: Chance that a firm invests in a given step.
         invest_share: Share of its cash a firm invests when it does.
         invest_by_value: Pick investment targets in proportion to book
@@ -67,6 +80,7 @@ class Economy(Model):
         k: float = 0.5,
         *,
         invest_steps: int = 50,
+        total_steps: int = 100,
         invest_prob: float = 0.2,
         invest_share: float = 0.1,
         invest_by_value: bool = True,
@@ -78,6 +92,7 @@ class Economy(Model):
         super().__init__(rng=seed)
         self.k = k
         self.invest_steps = invest_steps
+        self.total_steps = total_steps
         self.invest_prob = invest_prob
         self.invest_share = invest_share
         self.invest_by_value = invest_by_value
@@ -85,13 +100,24 @@ class Economy(Model):
         self.shock_share = shock_share
         self.threshold = threshold
 
-        self.firms = tuple(Firm(self, i, START_CASH) for i in range(num_firms))
+        self.firms = tuple(
+            Firm(self, i, cash=START_CASH, total_shares=FIRM_SHARES)
+            for i in range(num_firms)
+        )
         # Revenue is lognormal across assets, with mean MEAN_REVENUE.
         revenues = MEAN_REVENUE * self.rng.lognormal(
             -0.5 * REVENUE_SPREAD**2, REVENUE_SPREAD, num_firms
         )
         self.assets = tuple(
-            Asset(self, revenue, revenue_multiple=MULTIPLE) for revenue in revenues
+            Asset(
+                self,
+                revenue,
+                revenue_multiple=REVENUE_MULTIPLE,
+                growth=GROWTH,
+                volatility=VOLATILITY,
+                total_shares=ASSET_SHARES,
+            )
+            for revenue in revenues
         )
         self.asset_ownership = nx.DiGraph()
         self.asset_ownership.add_nodes_from(self.firms + self.assets)
@@ -104,6 +130,7 @@ class Economy(Model):
         # Failures are off until the shock sets these.
         self.thresholds: np.ndarray | None = None
         self.failure_costs: np.ndarray | None = None
+        self.waves = 0  # cascade rounds so far, across all steps
         self.revalue()
 
         self.datacollector = DataCollector(
@@ -123,7 +150,7 @@ class Economy(Model):
                 "contagion_failures": lambda m: sum(
                     firm.failed and not firm.shocked for firm in m.firms
                 ),
-                "waves": lambda m: m.valuation.waves,
+                "waves": "waves",
             },
             agenttype_reporters={
                 Firm: {
@@ -139,7 +166,7 @@ class Economy(Model):
         self.datacollector.collect(self)
 
     def step(self) -> None:
-        """Advance one step: an investment step, or the shock that ends the run.
+        """Advance one step: the shock at ``invest_steps + 1``, else an investment step.
 
         An investment step runs:
 
@@ -149,15 +176,17 @@ class Economy(Model):
         4. Firms are revalued.
         5. Firms invest, in random order. (20% chance of putting 10% of its cash into a random other firm. investee issues shares at book value per share and receives the cash. if k>0, creats commitment edge from investee to investor is added, then revalue )
         """
-        if self.steps <= self.invest_steps:
+        if self.steps == self.invest_steps + 1:
+            self.shock()
+        else:
             self.agents_by_type[Asset].do("step")
             for firm in self.firms:
-                firm.cash += MARGIN * firm.asset_revenue
+                if not firm.failed:
+                    firm.cash += MARGIN * firm.asset_revenue
             self.pay_commitments()
             self.revalue()
             self.agents_by_type[Firm].shuffle_do("step")
-        else:
-            self.shock()
+        if self.steps >= self.total_steps:
             self.running = False
         self.datacollector.collect(self)
 
@@ -191,10 +220,14 @@ class Economy(Model):
         The payment moves cash from the buyer to the seller in full, and what
         the buyer still owes the seller shrinks by the same amount, so neither
         firm's value changes. A commitment's edge is removed once it is paid
-        in full.
+        in full, or once its buyer has failed. Valuation already counts a failed
+        buyer's commitments as cancelled, so removing them changes no value.
         """
         paid_off = []
         for buyer, seller, key, deal in self.commitments.edges(keys=True, data=True):
+            if buyer.failed:
+                paid_off.append((buyer, seller, key))
+                continue
             buyer.cash -= deal["per_step"]
             seller.cash += deal["per_step"]
             deal["steps_left"] -= 1
@@ -269,7 +302,10 @@ class Economy(Model):
             thresholds=self.thresholds,
             failure_costs=self.failure_costs,
             owed=owed,
+            # Once failures are on, failed firms stay failed.
+            failed=self.valuation.failed if self.thresholds is not None else None,
         )
+        self.waves += self.valuation.waves
 
 
 def concentration(values: np.ndarray) -> float:

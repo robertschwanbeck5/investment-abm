@@ -39,7 +39,7 @@ solara run app.py
 
 | File            | Contents                                                          |
 | --------------- | ----------------------------------------------------------------- |
-| `agents.py`     | `Firm`: its own state and its investment rule                     |
+| `firms.py`      | `Firm`: its own state and its investment rule                     |
 | `model.py`      | `Economy`: the run's phases, and every operation between two firms |
 | `valuation.py`  | `solve_values`: array math for firm values and failure cascades   |
 | `experiment.py` | Runs every `k` and seed, and saves the results                    |
@@ -67,7 +67,13 @@ Steps 1 to `invest_steps` (default 50) are the **investment phase**. Each step:
 4. Firms invest, in random order.
 
 The next step is the **shock**. Failures are switched on, end-user revenue falls
-for some firms, failures cascade, and the run ends.
+for some firms, and failures cascade.
+
+After the shock, steps run as in the investment phase until `total_steps`
+(default 100). Thresholds stay at their pre-shock levels, so more firms can fail
+later. A failed firm stays failed and is frozen: it earns no asset revenue,
+its purchase commitments are cancelled, and it neither invests nor receives
+investment.
 
 ### Firms
 
@@ -200,7 +206,7 @@ After each step, the data collector records, for the economy:
 | `diversification`    | Average number of firms holding a firm (EGJ's d)         |
 | `failures`           | Number of failed firms                                   |
 | `contagion_failures` | Failed firms that the shock did not hit                  |
-| `waves`              | Rounds of the failure cascade                            |
+| `waves`              | Rounds of failure cascades so far                        |
 
 and, for each firm, `book_value`, `end_user_revenue`, `circular_revenue` (the
 per-step payments it is owed, for reporting only), `circular_share` (what it is
@@ -214,10 +220,12 @@ still owed / its own value), `shocked` and `failed`.
 
 - `runs.csv`: one row per run, with growth, inflation, circular share,
   concentration, integration and diversification at the end of the investment
-  phase, and failures, contagion failures, waves and value lost after the
-  shock;
+  phase, failures, contagion failures, waves and value lost after the
+  shock, and failures, contagion failures and waves at the end of the run
+  (`_end` columns);
 - `firms.csv`: one row per firm per run, with its growth, circular share,
-  and whether it was shocked and failed;
+  whether it was shocked, and whether it had failed after the shock
+  (`failed`) and by the end (`failed_end`);
 - `outcomes_by_k.png`: four outcomes plotted against `k`.
 
 ## Dashboard
@@ -262,4 +270,6 @@ settled in testing. The current choices:
 - A purchase commitment is valued at the payments still to come, with no
   discount, for both the seller and the buyer.
 - Only a failed buyer stops paying. A shocked firm that survives keeps paying.
-- The shock is one step and ends the run, as in EGJ's one-shot cascade.
+- The shock is one step. Firms carry on after it until `total_steps`.
+- A failed firm keeps receiving payments others committed to it, and its
+  asset holdings still count in its value, less its failure cost.

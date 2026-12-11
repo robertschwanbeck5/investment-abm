@@ -1,4 +1,4 @@
-# Model Design {#apx-a}
+# Model {#apx-model}
 
 [Placeholder: Document the original model, purpose, modifications,
 initialization, testing, and experiments.]

@@ -74,4 +74,10 @@ execute:
 ::: {#refs}
 :::
 
-{{< include appendix/technical-annex.qmd >}}
+{{< include appendix/model.qmd >}}
+
+{{< include appendix/initialization.qmd >}}
+
+{{< include appendix/testing.qmd >}}
+
+{{< include appendix/experiments.qmd >}}

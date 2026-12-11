@@ -52,9 +52,9 @@ def firm_table(model: Economy) -> pd.DataFrame:
 def RunStatus(model: Economy) -> None:
     """Say which phase the run is in, and what the shock did."""
     update_counter.get()
-    if model.running:
+    if model.steps <= model.invest_steps:
         text = (
-            f"**Investment phase**, step {model.steps} of {model.invest_steps}, "
+            f"**Investment phase**, step {model.steps} of {model.total_steps}, "
             f"with k = {model.k:g}. The shock hits at step {model.invest_steps + 1}."
         )
     else:
@@ -63,11 +63,12 @@ def RunStatus(model: Economy) -> None:
         contagion = sum(firm.failed and not firm.shocked for firm in model.firms)
         outcome = (
             f"{failed} of {len(model.firms)} firms failed, {contagion} of them "
-            f"not hit by the shock, in {model.valuation.waves} waves"
+            f"not hit by the shock, in {model.waves} waves"
             if failed
             else "No firm failed"
         )
-        text = f"**Shock** at step {model.steps} hit {hit}. {outcome}. The run is over."
+        end = "The run is over." if not model.running else f"Step {model.steps} of {model.total_steps}."
+        text = f"**Shock** at step {model.invest_steps + 1} hit {hit}. {outcome}. {end}"
     with solara.Card("Run", margin=0):
         solara.Markdown(text)
 
@@ -255,7 +256,8 @@ model_params = {
     "seed": {"type": "InputText", "value": 42, "label": "Random seed"},
     "k": Slider("k: share of investment spent back", 0.5, 0.0, 1.0, 0.05),
     "num_firms": Slider("Firms", 10, 2, 30, 1),
-    "invest_steps": Slider("Investment steps", 50, 10, 200, 10),
+    "invest_steps": Slider("Investment steps before the shock", 50, 10, 200, 10),
+    "total_steps": Slider("Total steps", 100, 20, 300, 10),
     "invest_prob": Slider("Chance to invest per step", 0.2, 0.0, 1.0, 0.05),
     "invest_share": Slider("Share of cash invested", 0.1, 0.05, 0.5, 0.05),
     "invest_by_value": {
