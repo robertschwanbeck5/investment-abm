@@ -1,4 +1,36 @@
+---
+bibliography: ../references.bib
+format: pdf
+---
+
+
 # Background
 
-[Placeholder: Review prior work on financial networks and contagion, vendor
-financing, and circular investment among artificial intelligence firms.]
+### Circular Investment Among AI Firms
+
+Following @frost2026, an investment is circular when the investor and the firm it funds also trade with each other as supplier and customer. Across 1,246 artificial intelligence (AI) firms from 2021 to 2025, they find that other AI firms supplied 55.2% of the investment value AI firms received. Circular deals were 16.1% of deals between AI firms by count but 46.4% by disclosed value, so they are few but large. In 73% of circular relationships the investor supplies compute or infrastructure, the upstream layers of the AI supply chain.
+
+@frost2026 give economic reasons for these ties: suppliers know their customers better than outside lenders do, and customers want to secure scarce inputs. The same ties concentrate risk. When a supplier funds a customer that then buys the supplier's products, the supplier's sales grow partly on its own money, not on demand from end users. The supplier is then "exposed to the same counterparty twice" [@frost2026, pg. 5]: if the customer falters, it loses on its stake and its sales together.
+
+Some deals tie the funding to future purchases. The International Monetary Fund [@imf2026] counts 14 publicly disclosed transactions since 2023 in which financing was given in exchange for future revenue commitments. Together they pair about $300 billion of equity investment, led by hyperscalers, and $650 billion of debt with $1.4 trillion of those commitments. The IMF warns that a correction in AI-related asset prices could be "exacerbated by rising leverage, concentrated exposures, and circular financing arrangements" [@imf2026, p. ix].
+
+### Cross-Holdings, Valuation, and Contagion
+
+When firms own shares in one another, each firm's equity includes its claims on the others, so adding up equity values counts the same underlying assets more than once. @elliott2014  build on earlier accounting for cross-holdings and separate two measures (pp. 3120–3121). A firm's book value is the total value of its equity, including the shares other firms hold; its market value is the part held by outside investors. Absent failures, market values sum to the value of the underlying assets, so they remove the double counting. The distinction matters because investment among firms raises book values even when the underlying assets do not change.
+
+@elliott2014 use market values to trace how failures spread. An organization, such as a firm, bank, or government, fails when its market value drops below a threshold, and failure costs it a further, discontinuous loss. That loss passes to the organizations holding claims on it and can push them below their own thresholds, so failures arrive in waves and reach organizations with no direct tie to the first. A modest shock to one organization can thus grow into a much larger cascade (p. 3116).
+
+@elliott2014 identify two features of the network that govern these cascades. Integration is the extent to which organizations are held by one another rather than by outside investors; diversification is the number of organizations across which those holdings are spread. Integration cuts both ways: it makes each organization less dependent on its own assets, which can make a first failure less likely, but it can make a cascade more likely once one occurs (pp. 3116–3117). Widespread cascades are therefore most likely when both are intermediate: organizations depend on their own assets enough for a first failure to occur, and they are linked closely enough to spread it but not broadly enough to be insured against it (p. 3117). Their simulations of a core-periphery network show the same pattern: a peripheral organization's failure spreads furthest when core organizations are moderately integrated with one another (pp. 3141–3142).
+
+### Beyond a Fixed Ownership Network
+
+Dense cores of cross-ownership exist in practice. In 2007 ownership data covering 43,060 transnational corporations, @vitali2011 find a small, tightly connected core: about three quarters of the ownership of core firms is held by other core firms. Just 147 core firms hold nearly 40% of the control over the value of all transnational corporations.
+
+Both studies treat the network as fixed: @vitali2011 measure it at one date, and @elliott2014 take cross-holdings and asset values as inputs. Other work lets the network form. In @babus2016, the interbank network emerges from banks' choices of bilateral risk-sharing agreements [@jackson2021]. Agent-based models connect firms through supply chains and trade credit, so that a customer's failure to pay can bankrupt its suppliers, on a fixed network in @battiston2007 and on one that rewires as firms choose their credit partners in @delligatti2010.
+
+These agent-based models link firms through credit, not equity. @elliott2014 note that their framework extends to debt and other contracts (p. 3116, footnote 2), but these too are fixed inputs. The authors call a model in which cross-holdings and asset holdings are endogenous "a natural next step" (p. 3148). Circular investment ties ownership and trade together: one deal can create both an equity stake and a commitment by the funded firm to buy from the investor, so part of the investor's own value rests on that firm through two channels at once.
+
+Two recent working papers model these ties among AI firms. @rungcharoenkitkul2026 adds such deals to a model of an AI investment race and shows, on a small network based on announced deals, how one lab's failure can cascade to other firms. @vannieuwerburgh2026 model the service contracts, leases, loans, and equity stakes that link firms in the AI buildout and trace how losses spread through them. Both are equilibrium models whose networks are calibrated to existing firms and contracts. We know of no agent-based model in which the network of stakes and commitments grows out of the firms' own investments in one another.
+
+This paper builds such a model. Firms are valued with the @elliott2014 framework at every step. We vary the share of each investment that returns to the investor as purchases and measure its effect on firm values, concentration, and the spread of failures.
+

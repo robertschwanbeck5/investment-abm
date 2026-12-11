@@ -13,6 +13,7 @@ author:
         department: Department of Computational and Data Sciences
   - name: Robert C. Schwanbeck
     email: rschwanb@gmu.edu
+    orcid: 0009-0003-8768-5304
     affiliations:
       - ref: gmu
   - name: Thomas J. Bischoff
