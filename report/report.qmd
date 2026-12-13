@@ -11,7 +11,7 @@ author:
       - id: gmu
         name: George Mason University
         department: Department of Computational and Data Sciences
-  - name: Robert C. Schwanbeck
+  - name: Robert C. Schwanbeck V
     email: rschwanb@gmu.edu
     orcid: 0009-0003-8768-5304
     affiliations:

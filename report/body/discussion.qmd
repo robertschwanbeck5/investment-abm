@@ -1,7 +1,37 @@
-# Discussion
+---
+format: pdf
+---
+# Discussion (draft)
 
-[Placeholder: Interpret the results in light of the research questions and
-prior work.]
+### Experiment 1
+-	Why there is a cliff. A firm fails when its market value falls 10% below its pre-shock level. A revenue cut lowers a hit firm's value by less than the cut, because part of its value is cash and stakes in other firms. With 10% of revenue removed, F4, F5, and F6 each lost 7% to 9% of their value and survived; with 15%, each lost 11% to 13% and failed.
+-	Why the fall jumps. A failing firm also bears a failure cost equal to its threshold value, 90% of its pre-shock value, as in Elliott et al.'s simulations (2014, p. 3137). In the 15% run, the revenue cut alone accounts for about 2 points of the 17.3% fall, and failure costs account for the rest. Once the three firms have failed, a larger shock adds only its direct effect, so the fall grows slowly after the jump. This is the discontinuity at the center of Elliott et al.'s model (2014, p. 3122).
+    -	Optional dashboard runs that show this directly: seed 42, failure threshold 0.50, revenue lost 15% and then 50%. No firm fails, and total market value falls by 2.2% and 7.5%.
+-	Why nothing spread. Firms held little of one another (integration 0.075 at step 50), so the most exposed surviving firm lost at most 4.9%, short of the 10% that triggers failure.
+-	Model behavior to explain or fix. When a failure cost exceeds a firm's remaining value, its market value goes below zero: all three failed firms in the 50% and 80% runs, and F5 in the 15% run. Failed firms' assets also keep growing after they fail, so by step 100 the three failed firms in the 15% run are worth more than before the shock.
+### Experiment 2
+-	Why failures rose and then fell. Elliott et al. (2014, pp. 3136–3138) show that integration cuts both ways: it makes a first failure less likely, because each organization depends less on its own assets, but makes a cascade more likely once a failure occurs, so cascades are largest at intermediate integration. The four runs follow that pattern.
+    -	At 0.038, stakes in other firms made up about 3% of a typical firm's book value. When the hit firms failed, their holders lost too little to fail.
+    -	At 0.183, stakes made up about 17%. The three hit firms' failures pushed their holders past their thresholds, and those failures pushed the rest, in three waves.
+    -	At 0.498 and 0.713, a typical firm's own asset made up only 45% and 26% of its book value. Cutting that asset's revenue by 15% lowered the hit firms' value by less than the 10% that triggers failure, so there was no first failure to spread.
+-	The cleanest comparison. The first two runs hit the same three firms, and firms had the same number of holders (4.9) in both. Only the size of the stakes differed, so the jump from 3 to 10 failures isolates integration while holding diversification fixed, the distinction Elliott et al. draw (2014, p. 3131).
+-	Commitments. Payments still owed under commitments reached 15% of own value in the most integrated run, yet no firm failed there. Circularity grows with investment, but in these runs it did not decide who failed.
+### Experiment 3
+-	Why longer booms ended worse. Each investment step adds stakes, so a longer boom leaves firms holding more of one another when the shock arrives. Elliott et al. (2014, pp. 3136–3138) show that failures spread only once organizations hold enough of one another for one failure to push its holders below their thresholds.
+-	How the 100-step failure spread. Before the shock, F4 held small stakes in F1 and F7, two of the hit firms, worth about 8% of its book value. When F1 and F7 failed, those stakes lost their value and pushed F4 past the 10% drop that triggers failure. No purchase commitments were involved: F4 was owed nothing by the failed firms, so this was contagion through equity stakes alone.
+-	Model behavior to explain or fix. After the collapse in the 150-step run, total market value climbs from below zero back to 2.61 million by step 200, above its pre-shock level of 1.89 million, although every firm has failed. This is the same issue as in experiment 1: failed firms' assets keep growing. The concentration index also spikes to about 1,260 at step 154, because total book value passes through zero on its way back up and the index divides by it. The spike is an artifact of that division, not a real change in concentration.
+-	Link to the literature. Rungcharoenkitkul (2026) also finds that bigger booms are followed by deeper busts, through over-investment in a race rather than through cross-holdings.
+
+### Experiment 4
+-	Why k mattered so little. Commitments stayed small next to firm values: even at k = 1, payments still owed came to 1.2% of own value at step 50. Firms invest a share of their cash, and cash is small next to the value of their assets, so each commitment is small too. When a buyer failed, the payments its sellers lost were too small to push them past their thresholds.
+-	What k did change. Higher k moved the surviving firms closer to failure, with the largest loss among them rising from 6.8% to 7.4%. This fits circularity adding a second exposure to the same counterparty, but not enough of one to cross the threshold in this run.
+-	A check on the valuation. Total market value at step 50 was 138,520 in all three runs. Circularity moves value between firms but does not create it, as Elliott et al.'s valuation requires: market values add up to the value of the underlying assets (2014, p. 3121).
+-	Limits of one run. Each k was run once, with one seed. In other seeds, or with firms investing more, a higher k can coincide with more failures, so this run shows that circularity need not change the outcome, not that it never does.
+### Experiment 5
+-	Why choosing by value does not concentrate value. Investment spreads value across firms: every investor's book value gains a stake in another firm. Sending more of the money to large firms slows that spreading but does not reverse it, so concentration still fell slightly. The method section, and the technical annex draft, describe value-weighted targets as preferential attachment that lets concentration emerge. These runs do not show that, so those sentences should be revised.
+-	Why random targets produced more integration. A given amount buys a larger share of a small firm than of a large one, because new shares are priced at book value per share. Choosing at random sends more investment to small firms than choosing by value, so firms end up owning larger shares of one another.
+-	Why both runs collapsed. With firms investing at every step, integration reached 0.17 to 0.27 by step 50, the range in which experiment 2's second run also collapsed, and the shock removed 80% of three firms' revenue. Total market value fell below zero in both runs, and concentration spiked after the shock, to about 140 and 500: the same artifacts as in experiment 3.
+
 
 ## Limitations and Future Directions
 
