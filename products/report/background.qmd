@@ -1,30 +1,145 @@
 # Background
 
-### Circular Investment Among AI Firms
+## Circular Investment Among AI Firms
 
-Following @frost2026, an investment is circular when the investor and the firm it funds also trade with each other as supplier and customer. Across 1,246 artificial intelligence (AI) firms from 2021 to 2025, they find that other AI firms supplied 55.2% of the investment value AI firms received. Circular deals were 16.1% of deals between AI firms by count but 46.4% by disclosed value, so they are few but large. In 73% of circular relationships the investor supplies compute or infrastructure, the upstream layers of the AI supply chain.
+Following @frost2026, an investment is circular when the investor and the firm
+it funds also trade with each other as supplier and customer. Across 1,246
+artificial intelligence (AI) firms from 2021 to 2025, they find that other AI
+firms supplied 55.2% of the investment value that AI firms received. Circular
+deals were 16.1% of deals between AI firms by count, but 46.4% by value, so they
+are few but large. In 73% of circular relationships, the investor supplies
+compute or infrastructure, which are the upstream layers of the AI supply chain.
 
-@frost2026 give economic reasons for these ties: suppliers know their customers better than outside lenders do, and customers want to secure scarce inputs. The same ties concentrate risk. When a supplier funds a customer that then buys the supplier's products, the supplier's sales grow partly on its own money, not on demand from end users. The supplier is then "exposed to the same counterparty twice" [@frost2026, pg. 5]: if the customer falters, it loses on its stake and its sales together.
+Between 2021 and 2025, other AI firms supplied 55.2% of the investment value
+that AI firms received [@frost2026]. Since 2023, 14 publicly disclosed
+transactions have paired about \$300 billion of equity investment and \$650 billion of debt with \$1.4 trillion of commitments to
+future purchases [].
 
-Some deals tie the funding to future purchases. The International Monetary Fund [@imf2026] counts 14 publicly disclosed transactions since 2023 in which financing was given in exchange for future revenue commitments. Together they pair about $300 billion of equity investment, led by hyperscalers, and $650 billion of debt with $1.4 trillion of those commitments. The IMF warns that a correction in AI-related asset prices could be "exacerbated by rising leverage, concentrated exposures, and circular financing arrangements" [@imf2026, p. ix].
+@frost2026 give economic reasons for these ties. Suppliers know their customers
+better than outside lenders do, and customers want to secure scarce inputs. The
+same ties concentrate risk. When a supplier funds a customer that then buys the
+supplier's products, the supplier's sales grow partly on its own money, rather
+than on demand from end users. The supplier is then "exposed to the same
+counterparty twice" [@frost2026, p. 5]. If the customer falters, the supplier
+loses on its stake and on its sales together.
 
-### Cross-Holdings, Valuation, and Contagion
+Some deals tie the funding to future purchases. The International Monetary Fund
+[IMF, -@imf2026, p. 4] counts 14 publicly disclosed transactions since 2023 in
+which financing was given in exchange for future revenue commitments. Together,
+these transactions pair about \$300 billion of equity investment, led by
+hyperscalers, and \$650 billion of debt with \$1.4 trillion of revenue
+commitments. The IMF warns that a correction in AI-related asset prices could be
+"exacerbated by rising leverage, concentrated exposures, and circular financing
+arrangements" [-@imf2026, p. ix].
 
-When firms own shares in one another, each firm's equity includes its claims on the others, so adding up equity values counts the same underlying assets more than once. @elliott2014  build on earlier accounting for cross-holdings and separate two measures (pp. 3120–3121). A firm's book value is the total value of its equity, including the shares other firms hold; its market value is the part held by outside investors. Absent failures, market values sum to the value of the underlying assets, so they remove the double counting. The distinction matters because investment among firms raises book values even when the underlying assets do not change.
+## Cross-Holdings, Valuation, and Contagion
 
-@elliott2014 use market values to trace how failures spread. An organization, such as a firm, bank, or government, fails when its market value drops below a threshold, and failure costs it a further, discontinuous loss. That loss passes to the organizations holding claims on it and can push them below their own thresholds, so failures arrive in waves and reach organizations with no direct tie to the first. A modest shock to one organization can thus grow into a much larger cascade (p. 3116).
+When firms own shares in one another, each firm's equity includes its claims on
+the others, so adding up equity values counts the same underlying assets more
+than once. @elliott2014 build on earlier accounting for cross-holdings and
+separate two measures of value (pp. 3120–3121). A firm's book value is the total
+value of its equity, including the shares that other firms hold. Its market
+value is the part of its equity held by outside investors. Absent failures,
+market values sum to the value of the underlying assets, so they remove the
+double counting. The distinction matters because investment among firms raises
+book values even when the underlying assets do not change.
 
-@elliott2014 identify two features of the network that govern these cascades. Integration is the extent to which organizations are held by one another rather than by outside investors; diversification is the number of organizations across which those holdings are spread. Integration cuts both ways: it makes each organization less dependent on its own assets, which can make a first failure less likely, but it can make a cascade more likely once one occurs (pp. 3116–3117). Widespread cascades are therefore most likely when both are intermediate: organizations depend on their own assets enough for a first failure to occur, and they are linked closely enough to spread it but not broadly enough to be insured against it (p. 3117). Their simulations of a core-periphery network show the same pattern: a peripheral organization's failure spreads furthest when core organizations are moderately integrated with one another (pp. 3141–3142).
+@elliott2014 use market values to trace how failures spread. An organization,
+such as a firm, bank, or government, fails when its market value drops below a
+threshold, and failure costs it a further, discontinuous loss. That loss passes
+to the organizations that hold claims on it, and it can push them below their
+own thresholds. Failures therefore arrive in waves, and they can reach
+organizations with no direct tie to the first. A modest shock to one
+organization can thus grow into a much larger cascade (p. 3116).
 
-### Beyond a Fixed Ownership Network
+@elliott2014 identify two features of the network that govern these cascades.
+Integration is the extent to which organizations are held by one another rather
+than by outside investors. Diversification is the number of organizations across
+which those holdings are spread. Integration cuts both ways. It makes each
+organization less dependent on its own assets, which can make a first failure
+less likely, but it can make a cascade more likely once a failure occurs (pp.
+3116–3117). Widespread cascades are therefore most likely when integration and
+diversification are both intermediate. In that case, organizations depend on
+their own assets enough for a first failure to occur, and they are linked
+closely enough to spread it, but not broadly enough to be insured against it (p.
+3117). Their simulations of a core-periphery network show the same pattern. A
+peripheral organization's failure spreads furthest when core organizations are
+moderately integrated with one another (pp. 3141–3142).
 
-Dense cores of cross-ownership exist in practice. In 2007 ownership data covering 43,060 transnational corporations, @vitali2011 find a small, tightly connected core: about three quarters of the ownership of core firms is held by other core firms. Just 147 core firms hold nearly 40% of the control over the value of all transnational corporations.
+## Beyond a Fixed Ownership Network
 
-Both studies treat the network as fixed: @vitali2011 measure it at one date, and @elliott2014 take cross-holdings and asset values as inputs. Other work lets the network form. In @babus2016, the interbank network emerges from banks' choices of bilateral risk-sharing agreements [@jackson2021]. Agent-based models connect firms through supply chains and trade credit, so that a customer's failure to pay can bankrupt its suppliers, on a fixed network in @battiston2007 and on one that rewires as firms choose their credit partners in @delligatti2010.
+Dense cores of cross-ownership exist in practice. In ownership data from 2007
+covering 43,060 transnational corporations, @vitali2011 find a small, tightly
+connected core. About three quarters of the ownership of core firms is held by
+other core firms. Just 147 core firms hold nearly 40% of the control over the
+value of all transnational corporations.
 
-These agent-based models link firms through credit, not equity. @elliott2014 note that their framework extends to debt and other contracts (p. 3116, footnote 2), but these too are fixed inputs. The authors call a model in which cross-holdings and asset holdings are endogenous "a natural next step" (p. 3148). Circular investment ties ownership and trade together: one deal can create both an equity stake and a commitment by the funded firm to buy from the investor, so part of the investor's own value rests on that firm through two channels at once.
+Both studies treat the network as fixed. @vitali2011 measure it at one date, and
+@elliott2014 take cross-holdings and asset values as inputs. Other work lets the
+network form. In @babus2016, the interbank network emerges from banks' choices
+of bilateral risk-sharing agreements [@jackson2021]. Agent-based models connect
+firms through supply chains and trade credit, so that a customer's failure to
+pay can bankrupt its suppliers. The network is fixed in @battiston2007, and it
+rewires as firms choose their credit partners in @delligatti2010.
 
-Two recent working papers model these ties among AI firms. @rungcharoenkitkul2026 adds such deals to a model of an AI investment race and shows, on a small network based on announced deals, how one lab's failure can cascade to other firms. @vannieuwerburgh2026 model the service contracts, leases, loans, and equity stakes that link firms in the AI buildout and trace how losses spread through them. Both are equilibrium models whose networks are calibrated to existing firms and contracts. We know of no agent-based model in which the network of stakes and commitments grows out of the firms' own investments in one another.
+These agent-based models link firms through credit, not equity. @elliott2014
+note that their framework extends to debt and other contracts (p. 3116, footnote
+2), but these too are fixed inputs. The authors call a model in which
+cross-holdings and asset holdings are endogenous "a natural next step" (p.
+3148). Circular investment ties ownership and trade together. One deal can
+create both an equity stake and a commitment by the funded firm to buy from the
+investor. Part of the investor's own value then rests on that firm through two
+channels at once.
 
-This paper builds such a model. Firms are valued with the @elliott2014 framework at every step. We vary the share of each investment that returns to the investor as purchases and measure its effect on firm values, concentration, and the spread of failures.
+Two recent working papers model these ties among AI firms.
+@rungcharoenkitkul2026 adds such deals to a model of an AI investment race and
+shows, on a small network based on announced deals, how one lab's failure can
+cascade to other firms. @vannieuwerburgh2026 model the service contracts,
+leases, loans, and equity stakes that link firms in the AI buildout and trace
+how losses spread through them. Both are equilibrium models whose networks are
+calibrated to existing firms and contracts. We know of no agent-based model in
+which the network of stakes and commitments grows out of the firms' own
+investments in one another.
 
+This paper builds such a model. Firms are valued at every step with the
+framework of @elliott2014. We vary the share of each investment that returns to
+the investor as purchases, and we vary the size, frequency, and duration of
+investment, which shape the integration and diversification of cross-holdings.
+We then measure the effects on firm values, concentration, and the spread of
+failures after a fall in end-user demand.
+
+<!--
+OUTSTANDING QUESTIONS AND DECISIONS
+
+This comment does not appear in the rendered report. Delete it once the items
+are resolved.
+
+1. Sources checked. The figures, definitions, reasons, and quotation from Frost
+   et al. (2026) were checked against the bulletin. The quotation is on page 5.
+   One correction was made: the 46.4% is a share of the value of deals between
+   AI firms, and the bulletin does not say "disclosed" value. The IMF figures
+   and quotation were checked against the report. The figures are on page 4,
+   which is now cited, and the quotation is on page ix. The description of
+   Rungcharoenkitkul (2026) was checked against the working paper.
+
+2. Sources not yet checked. The page numbers and claims cited to Elliott et al.
+   (2014), and the claims cited to Vitali et al. (2011), Babus (2016), Jackson
+   and Pernoud (2021), Battiston et al. (2007), and Delli Gatti et al. (2010),
+   could not be checked against the full texts. The description of Van
+   Nieuwerburgh and Su (2026) as an equilibrium model also needs checking,
+   because the NBER site blocked automated access.
+
+3. Abbreviations. Following CONTRIBUTING.md, this section defines "AI" at its
+   first use, although the Introduction also defines it. APA style defines an
+   abbreviation once in the main text, so the rendered paper defines "AI" three
+   times in the body (in the Introduction, the Background, and the Methods).
+
+4. Headings. The subsection headings were changed from level 3 (###) to level 2
+   (##), so that they sit directly under the level-1 heading, as in APA style.
+   The Results and Discussion sections still use level-3 headings.
+
+5. Scope of the last paragraph. The last paragraph now names both research
+   questions: the share of each investment returned as purchases, and the size,
+   frequency, and duration of investment, which shape integration and
+   diversification. It previously mentioned only the first.
+-->
