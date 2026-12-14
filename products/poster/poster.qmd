@@ -1,0 +1,236 @@
+---
+title: "Firm Valuation and Financial Contagion in Circular Investment Networks: An Agent-Based Model"
+author:
+  - name: Samantha R. Lawrence
+    email: slawre2@gmu.edu
+    affiliations:
+      - id: gmu
+        name: George Mason University
+        department: Department of Computational and Data Sciences
+  - name: Robert C. Schwanbeck
+    email: rschwanb@gmu.edu
+    affiliations:
+      - ref: gmu
+  - name: Thomas J. Bischoff
+    email: tbischof@gmu.edu
+    affiliations:
+      - ref: gmu
+course: "CSS 600: Introduction to Computational Social Science"
+professor: "Professor Dale Rothman"
+event: "Class Poster Session, Fall 2026"
+poster-logo: figures/university-horizontal-inverse.png
+bibliography: ../report/references.bib
+csl: ../report/_extensions/apaquarto/apa.csl
+citeproc: true
+format:
+  typst:
+    template-partials:
+      - typst-template.typ
+      - typst-show.typ
+    keep-typ: false
+execute:
+  echo: false
+---
+
+# Motivation
+
+Leading artificial intelligence (AI) firms increasingly invest in one another
+on the condition that the firm receiving the money buys the investor's
+products: a chip maker invests in an AI developer that commits to buy its
+chips, or a cloud provider invests in a developer that commits to buy its
+computing. Part of the investment comes back to the investor as revenue.
+
+These **circular deals** can raise reported revenue and valuations. When firms
+hold stakes in one another, their book values count the same underlying value
+more than once [@fedenia1994; @elliott2014]. The stakes and commitments also
+tie firms together, so a fall in end-user demand could spread from firm to
+firm.
+
+## Research Questions
+
+1. How does the degree of circularity affect firm values and failures after a
+   fall in end-user demand?
+2. How do the integration and diversification of cross-holdings shape the size
+   of failure cascades?
+
+![**A circular deal.** Investor $i$ pays cash $a$ for new shares of target
+$j$, which commits to spend $ka$ on $i$'s products over the next 10 quarters.
+The share $k$, from 0 to 1, is the degree of circularity.](figures/deal.svg){#fig-deal width="100%"}
+
+```{=typst}
+#poster-box[
+  #text(weight: "bold", fill: poster-green)[Why cross-holdings inflate book value.]
+  Three firms each own assets worth 1, and each holds 10% to 30% of the
+  others. Counting those stakes, their book values sum to 4.75, but the shares
+  held by outside investors are worth 3, the value of the assets.
+
+  #align(center, table(
+    columns: 4,
+    align: (left, right, right, right),
+    column-gutter: 0.6em,
+    table.header[Firm][Own value][Book value][Market value],
+    table.hline(stroke: 1.5pt + poster-green),
+    [1], [1], [1.50], [0.90],
+    [2], [1], [1.75], [1.05],
+    [3], [1], [1.50], [1.05],
+    table.hline(stroke: 1pt + poster-muted),
+    [*Total*], [*3*], [*4.75*], [*3.00*],
+  ))
+]
+```
+
+```{=typst}
+#colbreak()
+```
+
+# Model
+
+An agent-based model, built with Mesa, extends the financial network model of
+@elliott2014 (EGJ) with investment, purchase commitments, and loans. One step
+is one quarter.
+
+**Firms** hold cash, shares of assets, stakes in other firms, purchase
+commitments, and debt. A firm short of cash borrows from outside lenders at
+about 5% a year.
+
+**Assets** earn revenue that follows a geometric Brownian motion, less fixed
+and variable costs, and are valued at a multiple of their net revenue.
+
+**Deals.** Each step, firm $i$ invests in firm $j$ with a logit probability.
+By default the odds are proportional to $j$'s book value, so large firms
+attract more investment [@barabasi1999]. Each investor puts 10% of its cash
+into a deal, at the target's book value per share.
+
+**Valuation.** A firm's own value $w_i$ is its cash and assets, plus what
+others owe it, less what it owes. With $C_{ij}$ the share of firm $j$ held by
+firm $i$, book and market values are
+
+$$
+E = (I - C)^{-1} w, \qquad v = \widehat{C} E,
+$$
+
+where $\widehat{C}$ is diagonal with the share of each firm held by outside
+investors. Book values count each firm's stakes in the others, so total book
+value exceeds total market value, which equals total own value.
+Cross-holdings inflate book value but create no wealth.
+
+**Failures.** A firm fails when its book value would fall below zero. It loses
+20% of the value of its assets, and what it owes is cancelled. Its failure
+lowers the values of the firms that hold it or that it owes, which may fail in
+turn.
+
+## A Run
+
+```{=typst}
+#block(width: 100%, above: 2.2em, below: 0.5em, {
+  set text(size: 0.72em, weight: "bold", fill: white)
+  let bar(fill, radius, body) = rect(width: 100%, height: 0.8in, fill: fill,
+    radius: radius, inset: 0pt, align(center + horizon, body))
+  grid(
+    columns: (50fr, 2fr, 49fr),
+    column-gutter: 4pt,
+    bar(rgb("#2a78d6"), (left: 0.1in))[Investment: steps 1–50],
+    rect(width: 100%, height: 0.8in, fill: rgb("#d03b3b"), inset: 0pt,
+      place(top + center, dy: -0.62in,
+        box(width: 3in, align(center, text(fill: rgb("#d03b3b"))[Shock: step 51])))),
+    bar(rgb("#898781"), (right: 0.1in))[Aftermath: steps 52–100],
+  )
+})
+```
+
+The shock cuts the revenue of 30% of assets by 80%. Firms keep paying their
+commitments and loans, and failures cascade through stakes, commitments, and
+loans.
+
+```{=typst}
+#colbreak()
+```
+
+# Calibration
+
+Revenue, costs, and cash are calibrated to the quarterly filings of the eight
+public firms in recent circular deals [@sec2026]: Nvidia, Microsoft, Oracle,
+AMD, Broadcom, Amazon, Alphabet, and Meta. Revenue multiples come from
+industry data [@damodaran2026sales].
+
+```{=typst}
+#block(above: 1em, below: 1em, table(
+  columns: (1fr, auto),
+  align: (left, left),
+  table.header[Parameter][Value],
+  table.hline(stroke: 1.5pt + poster-green),
+  [Mean initial revenue], [\$74 billion a quarter],
+  [Spread of log revenue], [1.0],
+  [Revenue multiple], [50],
+  [Revenue growth], [3% a quarter],
+  [Revenue volatility], [4% a quarter],
+  [Variable costs], [50% of revenue],
+  [Fixed costs], [20% of initial revenue],
+  [Starting cash], [\$82 billion],
+  table.hline(stroke: 1pt + poster-muted),
+))
+```
+
+The deal weights, the shock, and the failure settings are not yet calibrated.
+
+# Verification
+
+The model and the calibration data are checked by 170 automated tests.
+
+- **Docking.** Under EGJ's assumptions, the model reproduces EGJ's values and
+  failures to a relative tolerance of $10^{-9}$.
+- **Valuation.** Values match cases worked by hand and a separate
+  implementation of EGJ's equations.
+- **Settlement.** After failures, every firm's shareholders and creditors get
+  what the valuation found, for all 6 combinations of failure settings.
+- **Data.** 112 tests check the calibration data and recompute its figures
+  from the raw filings.
+
+# Experiment
+
+We vary $k$ from 0 (no circularity) to 1, with 20 runs at each value. Each run
+has 10 firms. Runs with the same seed start from the same economy, so
+comparisons across $k$ are paired.
+
+```{=typst}
+#colbreak()
+```
+
+# Preliminary Results
+
+![**Outcomes by degree of circularity.** Means over 20 runs at each value of
+$k$, with 95% confidence intervals. Commitments and inflation are measured at
+the end of the investment phase.](figures/results.svg){#fig-results width="100%"}
+
+- At the default scale of investment, circularity **barely changes** values or
+  failures. Commitments still owed reach only 1.5% of own value at $k = 1$.
+- Cross-holdings inflate total book value over market value by about 11% at
+  every $k$.
+- The shock fails about 2 of the 3 firms it hits. Few failures spread by
+  contagion.
+
+## Next Steps
+
+- Raise the scale of investment, so that stakes and commitments matter.
+- Vary deal frequency, size, and weights to address the second question.
+- Calibrate the deal weights and the shock, and compare the simulated network
+  with observed AI deals.
+
+```{=typst}
+#v(0.4em)
+#text(weight: "bold", fill: poster-green, size: 24pt)[References]
+#set text(size: 18pt)
+#set par(leading: 0.4em, spacing: 0.5em, hanging-indent: 1em)
+```
+
+::: {#refs}
+:::
+
+```{=typst}
+#v(0.3em)
+#set par(hanging-indent: 0pt)
+#text(fill: poster-muted)[Results are preliminary and will be
+updated after the code under development is finished. We used Claude, a
+generative AI tool, to support model development and the drafting of this
+poster, and reviewed all of its output.]
+```
