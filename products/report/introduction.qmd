@@ -1,6 +1,6 @@
 In recent years, leading artificial intelligence (AI) firms have invested
 heavily in one another. Many of these investments involve circular
-relationships: the investor and the firm that it funds also trade with each
+relationships: The investor and the firm that it funds also trade with each
 other as supplier and customer [@frost2026; @imf2026, p. 4]. For example,
 Microsoft holds a large stake in OpenAI, which has contracted to buy cloud
 services from Microsoft [@microsoft2025openai]. Similarly, NVIDIA and Microsoft
@@ -12,24 +12,25 @@ hold stakes in one another, the sum of their equity values counts the same
 underlying assets more than once [@elliott2014; @fedenia1994]. Investment among
 firms can therefore raise reported values without any change in the businesses
 that underlie them. When part of an investment returns to the investor as
-purchases, some of the investor's revenue is funded by its own investment,
-rather than by demand from end users. The same ties also expose an investor to
-its partner twice: once through the value of its stake, and once through its
-sales [@frost2026]. A fall in end-user demand could therefore spread from firm
-to firm. The International Monetary Fund [-@imf2026, p. ix] warns that circular
-financing arrangements could exacerbate a correction in the prices of AI-related
-assets.
+purchases, some of the investor's revenue is funded by its own investment rather
+than by demand from end users. The same ties also expose an investor to its
+partner twice: once through the value of its stake and once through its revenue
+[@frost2026]. A fall in end-user demand could therefore spread from firm to
+firm. The International Monetary Fund [IMF, -@imf2026, p. ix] warns that
+circular financing arrangements could exacerbate a correction in the prices of
+AI-related assets.
 
 Existing models of financial contagion trace how ties among firms transmit
 losses. The financial network model of @elliott2014 values organizations that
 hold shares in one another and traces how failures cascade among them. Recent
 models of the ties among AI firms are equilibrium models, and their networks are
 calibrated to existing firms and contracts
-[@rungcharoenkitkul2026; @vannieuwerburgh2026]. Most of these models treat the
-network of ties as given, so they do not account for how it forms. To our
-knowledge, no agent-based model lets a network of stakes and purchase
-commitments form through the firms' own investments, and then traces how that
-network transmits a fall in demand.
+[@rungcharoenkitkul2026; @vannieuwerburgh2026]. These models treat the network
+of ties as given, so they do not account for how it forms. Models in which
+financial networks form link firms through credit or risk-sharing agreements
+rather than equity [@babus2016; @delligatti2010]. To our knowledge, no model
+lets a network of circular investments emerge from firms' investments and
+respond to changes in end-user demand.
 
 This paper develops such a model. Building on the framework of @elliott2014, the
 model represents a network of firms that invest in one another over time. Each
