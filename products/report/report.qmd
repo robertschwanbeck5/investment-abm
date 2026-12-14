@@ -6,8 +6,8 @@ subtitle: "Research Report"
 shorttitle: "Contagion in Circular Investment Networks"
 author:
   - name: Samantha R. Lawrence
-    corresponding: true
     email: slawre2@gmu.edu
+    orcid: 0009-0009-4026-2842
     affiliations:
       - id: gmu
         name: George Mason University
@@ -31,30 +31,32 @@ author-note:
       This paper was prepared for CSS 600: Introduction to Computational
       Social Science (Professor Dale Rothman), due December 14, 2026.
 abstract: |
-  [Placeholder abstract; revise once the write-up is complete]\
-  In recent years, leading artificial intelligence (AI) firms have invested
-  heavily in one another, often on the condition that the firm receiving the
-  investment purchases the investor's products. These circular arrangements
-  can raise reported revenue and valuations, and they may transmit losses
-  across firms when end-user demand weakens. We are developing an agent-based
-  model to examine how circular investment affects firm valuation and
-  financial fragility. In the model, firms hold equity stakes in one another
-  and shares of revenue-generating primitive assets, and their values account
-  for cross-holdings following @elliott2014. Asset revenue follows a
-  geometric Brownian motion that can be calibrated to financial data. After
-  an investment phase, a demand shock reduces asset revenue, and failures
-  spread through equity stakes and purchase commitments. We will vary the
-  degree of circularity and the integration and diversification of
-  cross-holdings and measure valuation growth, concentration, and the extent
-  of cascading failures. Findings are forthcoming.
+  Leading artificial intelligence (AI) firms have invested heavily in one
+  another, often through circular deals in which the funded firm also buys the
+  investor's products. These deals can raise reported firm valuations, and they
+  may transmit losses from firm to firm when end-user demand falls. We develop
+  an agent-based model that extends the financial network model of @elliott2014.
+  In our model, a network of equity stakes forms as firms invest in one another,
+  and each investment can commit the funded firm to buy the investor's products.
+  After an initial investment phase, a demand shock tests how losses spread
+  through the network. We ran five exploratory experiments, varying the size of
+  the shock, the degree of circularity, and the scale of investment. Firm
+  failures rose discontinuously with the size of the shock. Failure cascades
+  were largest at intermediate levels of integration, which rose as firms
+  invested more heavily in one another. The degree of circularity barely changed
+  these outcomes because the purchase commitments that it created stayed small
+  relative to firm values. These results suggest that in networks formed by
+  circular investment, the equity stakes among firms matter more for financial
+  contagion than the purchase commitments that accompany them. These findings
+  are consistent with those of @elliott2014, and they provide a starting point
+  for additional agent-based research on financial contagion in circular
+  investment networks.
 keywords: [agent-based modeling, financial networks, circular investment, financial contagion]
 bibliography: references.bib
 floatsintext: true
 format:
-  pdf:
-    include-in-header:
-      text: |
-        \usepackage{changepage}
+  apaquarto-docx:
+    documentmode: stu
 execute:
   echo: false
   warning: false
@@ -64,15 +66,16 @@ execute:
 
 {{< include background.qmd >}}
 
-{{< include method.qmd >}}
+{{< include methods.qmd >}}
 
 {{< include results.qmd >}}
 
 {{< include discussion.qmd >}}
 
+{{< include conclusion.qmd >}}
+
 {{< pagebreak >}}
 
 # References
 
-::: {#refs}
-:::
+::: {#refs} :::
