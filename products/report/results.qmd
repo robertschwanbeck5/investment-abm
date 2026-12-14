@@ -1,4 +1,4 @@
-# Results (draft)
+# Results
 
 ### Experimental Settings
 We ran every experiment in the model's dashboard. Unless an experiment varies one of them, all runs used these settings:  
@@ -15,6 +15,16 @@ We ran every experiment in the model's dashboard. Unless an experiment varies on
 \end{adjustwidth}
 ```
 The model records, at every step, total book and market value; payments still owed under purchase commitments as a share of own value; concentration, the Herfindahl index of book values; the number of failed firms, in total and among firms the shock did not hit; integration, the average share of each firm held by other firms; and diversification, the average number of firms holding each firm. Because each setting was run once, these results show how the model behaves in particular runs. They do not estimate how often each outcome occurs.
+
+::: {#fig-baseline layout-ncol=3}
+![Stakes and purchase commitments](figures/default-1.png){#fig-baseline-a}
+
+![Book value by source](figures/default-2.png){#fig-baseline-b}
+
+![Economy over time](figures/default-3.png){#fig-baseline-c}
+
+Stakes and purchase commitments (left), each firm's book value by source (middle), and the economy over time (right) with the default settings. Seed 42, failure threshold 0.90, other settings default.
+:::
 
 ### 1. The Failure Cliff
 The first experiment varied the share of revenue the shock removes, with seed 42 and a failure threshold of 0.90. In all four runs, the shock hit the same three firms, F4, F5, and F6.
@@ -33,9 +43,6 @@ Table 1. Outcomes at the shock (step 51) by revenue lost. Seed 42, failure thres
 ```
 With 10% of their revenue removed, none of the three firms failed, and total market value fell by 1.5%. With 15% removed, all three failed in a single wave, and total market value fell by 17.3%, more than eleven times as much. Larger shocks failed the same three firms and deepened the fall more slowly, to 22.6% at 50% and 27.1% at 80%. No firm outside the shock failed in any run: the largest loss among those firms was 4.9%, in the 80% run. Concentration rose at the shock in every run with failures, from 0.148 to between 0.187 and 0.246.
 
-[Figure 1 placeholder: the "Economy over time" panel from the 10% run (left) and the 15% run (right).]
-Figure 1. Total firm value and failed firms with 10% (left) and 15% (right) of revenue lost at the shock. Seed 42, failure threshold 0.90, other settings default.
-
 ### 2. Integration
 
 The second experiment varied how much firms invested in one another, through the share of cash invested and the chance to invest per step, with seed 1, a failure threshold of 0.90, and 15% of revenue lost in the shock. The first two runs hit the same three firms; the last two hit different ones, because investing more often uses more random draws before the shock.
@@ -53,7 +60,27 @@ Table 2. Outcomes at the shock by investment setting. Seed 1, failure threshold 
 ```
 Across the four runs, integration at step 50 rose from 0.038 to 0.713, and the number of failures rose and then fell. With the smallest stakes, only the three firms the shock hit failed. With stakes about five times larger, the same three firms hit, and the same 4.9 holders per firm, all ten firms failed in three waves, and total market value fell by 94.9%. At integration of 0.498 and 0.713, no firm failed: the hit firms lost 8% to 9% and 4% to 5% of their market value, against the 10% that triggers failure, and total market value fell by 4.2% and 1.9%. As integration rose, book value at step 50 rose from 1.03 to 3.36 times market value, and payments still owed under commitments from 0.2% to 15% of own value.
 
-[Figure 2 placeholder: "Firm book value by source" from the 0.05 / 0.2 run (left) and the 0.50 / 1.0 run (right).]
+::: {#fig-results layout-ncol=3}
+![0.05 / 0.2](figures/integration-.05-2-1.png){#fig-results-a}
+
+![0.30 / 0.2](figures/integration-.3-2-1.png){#fig-results-b}
+
+![0.50 / 1.0](figures/integration-.5-1-1.png){#fig-results-c}
+
+![0.05 / 0.2](figures/integration-.05-2-2.png){#fig-results-d}
+
+![0.30 / 0.2](figures/integration-.3-2-2.png){#fig-results-e}
+
+![0.50 / 1.0](figures/integration-.5-1-2.png){#fig-results-f}
+
+![0.05 / 0.2](figures/integration-.05-2-3.png){#fig-results-g}
+
+![0.30 / 0.2](figures/integration-.3-2-3.png){#fig-results-h}
+
+![0.50 / 1.0](figures/integration-.5-1-3.png){#fig-results-i}
+
+Stakes and purchase commitments at the end of the run (top), each firm's book value by source at the end of the run (middle), and the economy over time (bottom), from the smallest (left) to the largest (right) investment settings. Seed 1, failure threshold 0.90, 15% of revenue lost in the shock, other settings default.
+:::
 Figure 2. Each firm's book value by source at the end of the run, with the smallest (left) and largest (right) investment settings. Seed 1, failure threshold 0.90, 15% of revenue lost in the shock, other settings default.
 
 ### 3. Length of the Investment Phase
@@ -70,10 +97,17 @@ Table 3. Outcomes at the shock by length of the investment phase. Seed 42, failu
 |150 |0.254 |7.0 |F5, F8, F9 |10 |7 |3 |104.9%  |
 ```{=latex}
 ```
-The longer firms invested, the more of each firm other firms owned when the shock came: integration rose from 0.022 after 20 steps to 0.254 after 150, and the average number of holders per firm from 2.8 to 7.0. After 20 and 50 steps, only the three firms the shock hit failed. After 100 steps, a fourth firm, F4, which the shock did not hit, failed in a second wave. After 150 steps, all ten firms failed in three waves, and total market value fell below zero, a loss of 104.9%.
+The longer firms invested, the more of each firm other firms owned when the shock came: integration rose from 0.022 after 20 steps to 0.254 after 150, and the average number of holders per firm from 2.8 to 7.0. After 20 and 50 steps, only the three firms the shock hit failed. After 100 steps, a fourth firm, F4, which the shock did not hit, failed in a second wave. After 150 steps, all ten firms failed in three waves, and total market value fell below zero, a loss of 104.9%. @fig-boom shows the 150-step run; @fig-baseline shows the same charts for the 50-step run.
 
-[Figure 3 placeholder: the "Economy over time" panel from the 50-step run (left) and the 150-step run (right).]
-Figure 3. Total firm value and failed firms after 50 (left) and 150 (right) investment steps. Seed 42, failure threshold 0.90, other settings default.
+::: {#fig-boom layout-ncol=3}
+![Stakes and purchase commitments](figures/phase_length-150-1.png){#fig-boom-a}
+
+![Book value by source](figures/phase_length-150-2.png){#fig-boom-b}
+
+![Economy over time](figures/phase_length-150-3.png){#fig-boom-c}
+
+Stakes and purchase commitments (left), each firm's book value by source (middle), and the economy over time (right) after 150 investment steps. Seed 42, failure threshold 0.90, 200 total steps, other settings default.
+:::
 
 ### 4. Circularity
 
@@ -91,9 +125,6 @@ Table 4. Outcomes at the shock by k. Seed 8, failure threshold 0.90, other setti
 ```
 Raising k from 0 to 1 raised the payments still owed under commitments at step 50 from nothing to 1.2% of own value, but barely changed the outcome. The same three firms failed in every run, no failure spread, and total market value fell by 55.4% to 55.7%. The largest loss among the surviving firms rose from 6.8% to 7.4%, still short of the 10% that triggers failure.
 
-[Figure 4 placeholder: the "Economy over time" panel from the k = 0 run (left) and the k = 1 run (right).]
-Figure 4. Commitments still owed and failed firms with k = 0 (left) and k = 1 (right). Seed 8, failure threshold 0.90, other settings default.
-
 ### 5. Choice of Investment Targets
 
 The fifth experiment changed how firms choose where to invest: in proportion to each target's book value, the default, or at random. Both runs used seed 42 and a failure threshold of 0.90, with firms investing 5% of their cash at every step (share of cash invested 0.05, chance to invest 1.0), so that each firm made many small investments.
@@ -109,5 +140,4 @@ Table 5. Concentration and network structure at the end of the investment phase 
 ```
 Concentration fell during the investment phase under both rules: from 0.154 to 0.148 when firms invested in proportion to value, and to 0.139 when they invested at random. With ten equal firms, it would be 0.10. Choosing targets by value kept more of the starting concentration but did not raise it. Investing at random produced more integration, 0.266 against 0.174, with a similar number of holders per firm. Both runs ended in total collapse: all ten firms failed after the shock, and total market value fell below zero.
 
-[Figure 5 placeholder: the "Concentration (Herfindahl)" chart from both runs, steps 0 to 50.]
-Figure 5. Concentration of book value during the investment phase, with targets chosen in proportion to book value (left) and at random (right). Seed 42, failure threshold 0.90, share of cash invested 0.05, chance to invest 1.0, other settings default.
+
