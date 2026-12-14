@@ -1,0 +1,216 @@
+-- The reference document a .docx is written against, read and written in one
+-- place.
+--
+-- Pandoc reads PANDOC_WRITER_OPTIONS.reference_doc when it writes the output,
+-- after every filter has run, so what apaquarto changes about a .docx's
+-- fonts, page, running head and link colours it changes in that file.
+-- docxreferencedoc.lua is the one filter that writes it, once a render, with
+-- everything that render asks for; the others only read it.
+--
+-- Not a filter. Loaded with require("referencedoc").
+
+local M = {}
+
+-- The reference document as a zip archive, and its path; nil and a reason
+-- when there is none or it cannot be read.
+function M.read()
+  local path = PANDOC_WRITER_OPTIONS.reference_doc
+  if not path then return nil, "no reference document" end
+  local f = io.open(path, "rb")
+  if not f then return nil, "could not read " .. path end
+  local data = f:read("a")
+  f:close()
+  local ok, archive = pcall(pandoc.zip.Archive, data)
+  if not ok then return nil, "could not read " .. path .. " as a docx file" end
+  return archive, path
+end
+
+-- The contents of one part of the reference document, such as
+-- "word/document.xml", or nil.
+function M.part(name)
+  local archive = M.read()
+  if not archive then return nil end
+  for _, entry in ipairs(archive.entries) do
+    if entry.path == name then return entry:contents() end
+  end
+  return nil
+end
+
+-- Writes the archive back over the reference document. False when the file
+-- could not be written.
+--
+-- The new file is written beside the old one and then renamed over it, so
+-- that another render reading the reference document at that moment finds
+-- the old file or the new one, never one half written: writing in place
+-- emptied the file first, and pandoc reading it then stopped with "error,
+-- called at ... Data.Binary.Get". A filter cannot point pandoc at a copy of
+-- its own instead (the writer reads the reference_doc it was given, whatever
+-- a filter sets PANDOC_WRITER_OPTIONS.reference_doc to), so the file stays
+-- shared, and two renders at once can still each find the other's changes in
+-- it; they can no longer find it broken. On windows a rename does not replace
+-- a file, so the old one is removed first, which leaves a moment with no file
+-- rather than a broken one, and a sync client holding it is waited out
+-- briefly. If the file cannot be replaced at all, it is written in place, as
+-- it used to be.
+local function write_in_place(path, bytes)
+  local f = io.open(path, "wb")
+  if not f then return false end
+  f:write(bytes)
+  f:close()
+  return true
+end
+
+function M.write(archive)
+  local path = PANDOC_WRITER_OPTIONS.reference_doc
+  if not path then return false end
+  local bytes = archive:bytestring()
+
+  local tmp = path .. "." .. pandoc.utils.sha1(path .. os.clock() ..
+    tostring({})):sub(1, 12) .. ".tmp"
+  if not write_in_place(tmp, bytes) then return write_in_place(path, bytes) end
+
+  for _ = 1, 20 do
+    if os.rename(tmp, path) then return true end
+    os.remove(path)
+    if os.rename(tmp, path) then return true end
+    -- About a tenth of a second, without a sleep in plain Lua
+    local start = os.clock()
+    while os.clock() - start < 0.1 do end
+  end
+  os.remove(tmp)
+  return write_in_place(path, bytes)
+end
+
+-- Link colours -----------------------------------------------------------
+--
+-- The character style each colour field gives a link, written into
+-- word/styles.xml by docxreferencedoc.lua and handed to the links by
+-- docxlinkcolor.lua.
+M.link_styles = {
+  linkcolor = "ApaLinkColor",
+  urlcolor  = "ApaUrlColor",
+  citecolor = "ApaCiteColor",
+  filecolor = "ApaFileColor",
+}
+
+-- field -> six hex digits, for the colour fields a document names.
+function M.link_colours(meta)
+  local utilsapa = require("utilsapa")
+  local wanted = {}
+  for field, _ in pairs(M.link_styles) do
+    wanted[field] = utilsapa.colour_hex(meta[field])
+  end
+  return wanted
+end
+
+local marker_open = "<!-- apaquarto-link-styles -->"
+local marker_close = "<!-- /apaquarto-link-styles -->"
+
+local function strip_link_styles(xml)
+  return (xml:gsub("<!%-%- apaquarto%-link%-styles %-%->.-<!%-%- /apaquarto%-link%-styles %-%->", ""))
+end
+
+local function style_xml(id, hex)
+  return table.concat({
+    '<w:style w:type="character" w:customStyle="1" w:styleId="', id, '">',
+    '<w:name w:val="', id, '"/>',
+    '<w:basedOn w:val="Hyperlink"/>',
+    '<w:rPr><w:color w:val="', hex, '"/></w:rPr>',
+    "</w:style>",
+  })
+end
+
+-- word/styles.xml with a link style for each colour asked for. The styles are
+-- added between markers and the marked block is taken out again first, so a
+-- document that asks for no colour leaves the file as it shipped. Each is
+-- based on Hyperlink, so a writer's own changes to it still come through.
+function M.patch_link_styles(xml, wanted)
+  local stripped = strip_link_styles(xml)
+  local added = {}
+  for field, id in pairs(M.link_styles) do
+    if wanted[field] then added[#added + 1] = style_xml(id, wanted[field]) end
+  end
+  if #added == 0 then return stripped end
+  table.sort(added)
+  -- At the end, where the other styles are. A w:styles element has its
+  -- docDefaults and its latentStyles before any w:style, and word calls a
+  -- file that puts one of them first unreadable.
+  local closing = "</w:styles>"
+  local first = stripped:find(closing, 1, true)
+  if not first then return stripped end
+  return stripped:sub(1, first - 1) .. marker_open .. table.concat(added)
+    .. marker_close .. stripped:sub(first)
+end
+
+-- The dash attribution under a block quotation --------------------------
+--
+-- The QuoteAttribution paragraph style apaquote.lua gives an attribution:
+-- Block Text, so that it keeps the quotation's indents, set against the
+-- right one with no first-line indent. Written between markers, and only for
+-- a document that has an attribution, so the reference document is left as
+-- it shipped otherwise. A reference document with a QuoteAttribution style of
+-- its own keeps that one.
+local attribution_open = "<!-- apaquarto-quote-attribution -->"
+local attribution_close = "<!-- /apaquarto-quote-attribution -->"
+
+local kAttributionStyle = table.concat({
+  '<w:style w:type="paragraph" w:customStyle="1" w:styleId="QuoteAttribution">',
+  '<w:name w:val="QuoteAttribution"/>',
+  '<w:basedOn w:val="BlockText"/>',
+  '<w:pPr><w:jc w:val="right"/><w:ind w:firstLine="0"/></w:pPr>',
+  "</w:style>",
+})
+
+function M.patch_attribution_style(xml, wanted)
+  local stripped = xml:gsub(
+    "<!%-%- apaquarto%-quote%-attribution %-%->.-<!%-%- /apaquarto%-quote%-attribution %-%->", "")
+  if not wanted or stripped:find('w:styleId="QuoteAttribution"', 1, true) then
+    return stripped
+  end
+  local first = stripped:find("</w:styles>", 1, true)
+  if not first then return stripped end
+  return stripped:sub(1, first - 1) .. attribution_open .. kAttributionStyle
+    .. attribution_close .. stripped:sub(first)
+end
+
+-- The table a numbered equation is set in (docxequation.lua) ---------------
+--
+-- No borders and no cell margins, the cells' contents centred down the row,
+-- so that the number stands level with the middle of an equation of several
+-- lines. The space around the equation is its paragraph's own, double spaced
+-- as an unnumbered equation's is. Written, between markers, only for a document that
+-- has a numbered equation, and taken out again by the next render; a
+-- reference document that already defines ApaEquation keeps its own.
+
+local equation_open = "<!-- apaquarto-equation-style -->"
+local equation_close = "<!-- /apaquarto-equation-style -->"
+
+local kEquationStyle = table.concat({
+  '<w:style w:type="table" w:customStyle="1" w:styleId="ApaEquation">',
+  '<w:name w:val="ApaEquation"/>',
+  '<w:basedOn w:val="TableNormal"/>',
+  '<w:pPr><w:spacing w:before="0" w:after="0"/><w:ind w:firstLine="0"/></w:pPr>',
+  "<w:tblPr><w:tblBorders>",
+  '<w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/>',
+  '<w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/>',
+  "</w:tblBorders><w:tblCellMar>",
+  '<w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/>',
+  '<w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/>',
+  "</w:tblCellMar></w:tblPr>",
+  '<w:tcPr><w:vAlign w:val="center"/></w:tcPr>',
+  "</w:style>",
+})
+
+function M.patch_equation_style(xml, wanted)
+  local stripped = xml:gsub(
+    "<!%-%- apaquarto%-equation%-style %-%->.-<!%-%- /apaquarto%-equation%-style %-%->", "")
+  if not wanted or stripped:find('w:styleId="ApaEquation"', 1, true) then
+    return stripped
+  end
+  local first = stripped:find("</w:styles>", 1, true)
+  if not first then return stripped end
+  return stripped:sub(1, first - 1) .. equation_open .. kEquationStyle
+    .. equation_close .. stripped:sub(first)
+end
+
+return M

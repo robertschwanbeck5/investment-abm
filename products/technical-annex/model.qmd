@@ -1,0 +1,275 @@
+# Model {#sec-model}
+
+This section describes the agent-based model as it is currently implemented. The model represents circular investment among firms. In a circular investment, one firm buys an equity stake in another, and the firm that receives the investment commits to spend part of it on the investor's products. The design is motivated by recent deals among artificial intelligence (AI) firms, and its starting parameters are calibrated to large AI firms. The model values firms with the cross-holdings framework of Elliott, Golub, and Jackson [-@elliott2014, hereafter EGJ], in which the value of each firm depends on its own assets and on its stakes in other firms. Unlike EGJ, who take the network of cross-holdings as given, the model lets the network form through the firms' own investments. The description proceeds from an overview of the model's purpose, entities, and schedule to the submodels, the initialization, the outputs, and the main assumptions.
+
+## Purpose
+
+The model has three aims. First, it represents how repeated investment among firms builds two networks: a network of equity stakes and a network of purchase commitments. Second, it values every firm at every step, accounting for the stakes that firms hold in one another, so that the effect of cross-holdings on book values and market values can be measured as the networks grow. Third, it represents the sensitivity of the firms to a shortfall in end-user demand: after an investment phase, a shock reduces the revenue of some firms' assets, and failures can spread from firm to firm through equity stakes and cancelled purchase commitments.
+
+The central parameter of circularity is $k$, the share of each investment that the investee commits to spend on the investor's products. With $k = 0$, investment is ordinary equity investment, and the model provides a baseline without circular deals. The model is designed for a range of experiments. Besides $k$, these experiments can vary the rate and size of investment, the rule by which firms choose their investment targets, the length of the investment phase, the size and breadth of the shock, and the threshold at which firms fail.
+
+## Entities, State Variables, and Scales
+
+The model has two kinds of agents, firms and assets, which are implemented as Mesa agents (the classes `Firm` and `Asset`). A third kind of holder, outside investors, is represented only as the residual holder of each firm's and each asset's shares, as in EGJ. The economy, implemented as the class `Economy`, holds the agents, the networks that link them, and the global variables of a run. One step represents one quarter, the reporting period of a firm, and money is measured in billions of US dollars.
+
+### Firms
+
+A firm is indexed by $i = 1, \dots, n$. Its state consists of its cash, the number of shares it has issued, whether the shock hit one of its assets, and whether it has failed. All other firm-level quantities, such as its revenue and its values, are derived from these variables, from the assets it holds, and from the two networks. @tbl-model-firm lists the state variables and the derived quantities of a firm.
+
+| Symbol | Description | Implementation |
+|---|-----------|--------|
+| $i$ | Index of the firm in the economy's matrices | `Firm.index` |
+| $m_i$ | Cash | `Firm.cash` |
+| $N_i$ | Shares issued | `Firm.total_shares` |
+| | Whether the shock hit an asset that the firm holds | `Firm.shocked` |
+| $(Dp)_i$ | Value of the firm's asset holdings | `Firm.asset_value` |
+| | The firm's share of its assets' revenue per step | `Firm.asset_revenue` |
+| | Payments per step that other firms have committed to the firm | `Firm.circular_revenue` |
+| $\sum_j O_{ij}$ | Amount that other firms still owe the firm | `Firm.owed_to` |
+| $\sum_j O_{ji}$ | Amount that the firm still owes other firms | `Firm.owed_by` |
+| $V_i$ | Book value | `Firm.book_value` |
+| $P_i$ | Share price, $V_i / N_i$ | `Firm.share_price` |
+| $f_i$ | Whether the firm has failed | `Firm.failed` |
+
+: State Variables and Derived Quantities of a Firm {#tbl-model-firm apa-note="The first four rows are state variables that the firm stores. The remaining rows are derived from the state of the economy each time they are read. $D$, $p$, $O$, and $V$ are defined in the Valuation subsection."}
+
+### Assets
+
+An asset is indexed by $a = 1, \dots, n$, and it corresponds to a primitive asset in EGJ. An asset generates revenue from end users outside the network of firms, and its revenue follows a geometric Brownian motion. Its state consists of its revenue per step, $R_a$, its revenue multiple, $M$, its expected growth rate, $g$, its volatility, $\sigma$, and the number of shares it has issued, $N_a$. Its value is $p_a = M R_a$, and its share price is $p_a / N_a$. An asset does not record who holds its shares. Every asset has the same multiple, growth rate, volatility, and number of shares, and assets differ only in their revenue.
+
+### Networks
+
+The economy links its agents through three directed graphs, implemented with NetworkX. @tbl-model-networks describes them. The asset ownership graph records which firms hold which assets. The other two graphs record the two halves of a circular deal: the ownership graph records equity stakes, and the commitments graph records purchase commitments. A stake from firm $i$ in firm $j$, together with a commitment from firm $j$ to buy from firm $i$, forms a circular deal. Under the current investment rule, a firm commits to buy only from a firm that has invested in it, so every commitment edge has a matching ownership edge in the opposite direction.
+
+| Graph | Nodes | Edge | Edge attributes | Matrix |
+|---|---|---|---|---|
+| `asset_ownership` (directed graph) | Firms and assets | Firm to asset | `shares` | $D$, asset holdings |
+| `ownership` (directed graph) | Firms | Investor to investee | `shares` | $C$, cross-holdings |
+| `commitments` (directed multigraph) | Firms | Buyer to seller | `per_step`, `steps_left` | $O$, amounts still owed |
+
+: Networks of the Economy {#tbl-model-networks apa-note="$D_{ia}$ is the fraction of asset $a$ held by firm $i$. $C_{ij}$ is the fraction of firm $j$ held by firm $i$. $O_{ij}$ is the amount that firm $j$ still owes firm $i$ under its purchase commitments. The economy builds $C$ with `Economy.cross_holdings` and $O$ with `Economy.owed` each time it values the firms."}
+
+An ownership edge appears at a firm's first investment in another firm and grows with each later investment. Firms never sell stakes, so an ownership edge is never removed. Each investment with $k > 0$ adds one commitment edge. The edge is removed once the commitment has been paid in full or once the buyer has failed. One pair of firms can have several commitments at the same time, so the commitments graph is a multigraph.
+
+### Global Variables and Scales
+
+The economy stores the parameters of a run (@tbl-model-parameters), the failure threshold and failure cost of each firm, and the number of waves of failures so far. The failure thresholds and failure costs are undefined until the shock, and failures cannot occur while they are undefined. With the default parameters, the economy has 10 firms and 10 assets and runs for 100 steps, or 25 years: an investment phase of 50 steps, the shock at step 51, and 49 steps after the shock.
+
+## Process Overview and Scheduling
+
+A run has three phases. Steps 1 to $T_I$ form the investment phase, during which firms earn revenue, pay their purchase commitments, and invest in one another. Step $T_I + 1$ is the shock. The steps after the shock, up to the final step $T$, repeat the schedule of the investment phase, but failures can now occur at every revaluation. The run ends after step $T$.
+
+Each step other than the shock consists of the following actions, in this order.
+
+1. Each asset's revenue moves one step along its geometric Brownian motion.
+2. Each firm that has not failed adds a share $\pi$ of its asset revenue to its cash.
+3. Each buyer pays one installment of each of its purchase commitments.
+4. The economy revalues all firms.
+5. The firms are activated one at a time, in a random order drawn anew at each step. Each firm that has not failed invests in another firm with probability $\rho$. The economy revalues all firms after each investment.
+6. The data collector records the outputs.
+
+The shock step consists of the following actions, in this order.
+
+1. The economy sets each firm's failure threshold and failure cost from its market value at the end of the previous step.
+2. The shock reduces the revenue of a randomly chosen set of assets, and the firms that hold those assets are marked as shocked.
+3. The economy revalues all firms, and failures cascade until no further firm fails.
+4. The data collector records the outputs.
+
+The order of the actions matters for three reasons. First, revenue and purchase payments enter cash before the revaluation, so that the share prices at which firms invest reflect the cash of the current step. Second, firms invest after the payments, so the first installment of a new commitment falls in the next step. Third, because the economy revalues all firms after each investment, a firm that invests later in a step chooses its target and pays a share price that reflect the investments made earlier in the same step. The random order of activation prevents any firm from investing first at every step. During the shock step, assets do not move along their geometric Brownian motion, firms do not earn revenue or pay commitments, and no firm invests, so the revaluation at the shock step reflects only the shock.
+
+## Submodels
+
+### Asset Revenue
+
+At each step other than the shock, the revenue of asset $a$ is updated by the exact discretization of a geometric Brownian motion [@dixit1994]:
+
+$$
+R_{a,t+1} = R_{a,t} \exp\!\left(g - \tfrac{1}{2}\sigma^2 + \sigma \varepsilon_{a,t+1}\right), \qquad \varepsilon_{a,t+1} \sim N(0, 1),
+$$ {#eq-model-gbm}
+
+where $g$ is the expected growth rate per step, continuously compounded, and $\sigma$ is the standard deviation of log revenue growth per step. Revenue remains positive, and its expected value grows by a factor of $e^{g}$ per step. The value of the asset is a fixed multiple of its revenue,
+
+$$
+p_{a,t} = M R_{a,t},
+$$ {#eq-model-asset-value}
+
+so the asset's value and share price follow the same process as its revenue. A constant multiple corresponds to the value of a claim on a cash flow that follows a geometric Brownian motion and is discounted at a constant rate above its growth rate [@goldstein2001]. The multiplicative form of the process also corresponds to Gibrat's law, under which a firm's growth rate is independent of its size [@sutton1997]. The revenue of an asset continues to follow @eq-model-gbm after the firm that holds it has failed.
+
+### Earnings and Purchase Payments
+
+A firm holding a fraction $D_{ia}$ of asset $a$ receives the same fraction of the asset's revenue. Each firm that has not failed adds the share $\pi$ (`MARGIN`) of this revenue to its cash at each step:
+
+$$
+m_i \leftarrow m_i + \pi \sum_a D_{ia} R_a.
+$$ {#eq-model-earnings}
+
+The remaining share, $1 - \pi$, is assumed to pay the firm's costs outside the network of firms. A failed firm earns nothing.
+
+After the firms earn their revenue, each buyer that has not failed pays one installment of each of its commitments. The payment moves its full amount, `per_step`, from the buyer's cash to the seller's cash, and the commitment's remaining number of payments, `steps_left`, falls by one. A payment therefore transfers cash between two firms without creating or destroying any. The products that the buyer receives are not modeled. A failed buyer makes no further payments, and the economy removes its commitments. A failed seller continues to receive the payments that surviving buyers owe it.
+
+### Investment and Purchase Commitments
+
+When firm $i$ is activated and has not failed, it invests with probability $\rho$ (`invest_prob`). The amount of an investment is a fixed share $\alpha$ (`invest_share`) of the investor's cash, $A = \alpha m_i$. The eligible targets are all other firms that have not failed. By default, when `invest_by_value` is `True`, the investor chooses target $j$ with probability proportional to its book value,
+
+$$
+\Pr(\text{target} = j) = \frac{V_j}{\sum_{l \in \mathcal{E}_i} V_l},
+$$ {#eq-model-target}
+
+where $\mathcal{E}_i$ is the set of eligible targets. This rule corresponds to a portfolio that is weighted by value. It is also a form of preferential attachment, in which a firm with a larger book value is more likely to receive new stakes. Because book values include stakes in other firms, a firm whose book value rises through its own stakes also becomes a more likely target. When `invest_by_value` is `False`, the investor chooses each eligible target with equal probability.
+
+The investment buys newly issued shares of the target at its current share price, $P_j = V_j / N_j$. The target issues $A / P_j$ new shares to the investor, the investor's cash falls by $A$, and the target's cash rises by $A$. The investor's ownership edge to the target grows by the new shares. When $k > 0$, the target also commits to spend $kA$ on the investor's products, paid in $L$ (`COMMITMENT_STEPS`) equal installments of
+
+$$
+r = \frac{kA}{L}
+$$ {#eq-model-installment}
+
+over the $L$ steps that follow. The commitment is added to the commitments graph as an edge from the target to the investor. The economy then revalues all firms. An investment does not occur when its amount or the target's share price is not positive.
+
+Pricing new shares at book value per share has a consequence when $k > 0$. The investment raises the target's own value by $(1 - k)A$, because the target receives $A$ in cash but owes $kA$ to the investor. The investor's own value falls by $(1 - k)A$, and the investor receives a fraction $A / (V_j + A)$ of the target. When neither firm holds stakes in other firms, the investment therefore raises the investor's market value by
+
+$$
+\frac{kAV_j}{V_j + A}
+$$ {#eq-model-transfer}
+
+and lowers the market value of the target, the part held by its outside investors, by the same amount. Total market value is unchanged. With $k = 0$, the investment transfers no value between the two firms.
+
+### Valuation
+
+The valuation follows EGJ, with two additions: cash, and amounts owed under purchase commitments. The own value of firm $i$, before any failures, is its cash, plus the value of its asset holdings, plus what other firms still owe it, minus what it still owes other firms:
+
+$$
+e_i = m_i + (Dp)_i + \sum_j O_{ij} - \sum_j O_{ji}.
+$$ {#eq-model-own}
+
+Here $(Dp)_i = \sum_a D_{ia} p_a$ is the value of firm $i$'s asset holdings, as in EGJ, and $O_{ij}$ is the sum, over the commitments of firm $j$ to firm $i$, of each commitment's installment times its remaining number of payments. A purchase commitment is valued at its undiscounted remaining payments. It enters the seller's own value as an amount owed to the seller and the buyer's own value as an amount owed by the buyer. Signing a commitment therefore leaves total own value unchanged, and each payment reduces both sides by the same amount. The own value $e$ plays the role of EGJ's $Dp$.
+
+Failures change own values in two ways. Let $f_i = 1$ if firm $i$ has failed and $f_i = 0$ otherwise, and let $b_i$ be firm $i$'s failure cost. A failed firm loses its failure cost. A failed firm's purchase commitments are also cancelled on both sides: each seller loses what the failed firm still owed it, and the failed firm no longer owes it. The own value after failures is
+
+$$
+\tilde{e}_i = e_i - b_i f_i - \sum_j O_{ij} f_j + f_i \sum_j O_{ji}.
+$$ {#eq-model-own-failures}
+
+Let $C_{ij}$ be the fraction of firm $j$'s shares held by firm $i$. As in EGJ, the book value of a firm is its own value after failures plus the value of its stakes in other firms, so book values solve a linear system:
+
+$$
+V = C V + \tilde{e} \quad\Longrightarrow\quad V = (I - C)^{-1} \tilde{e}.
+$$ {#eq-model-book}
+
+The matrix $I - C$ is invertible because every firm always has some outside investors. Outside investors hold all of a firm's original shares and never sell them, so each column of $C$ sums to less than one. The inverse then equals the series $I + C + C^2 + \dots$. A firm's book value therefore includes a fraction of the own value of every firm that it holds directly or through a chain of stakes. Summed over firms, book values count the same underlying value more than once [@elliott2014, pp. 3120–3121]. The market value of a firm is the part of its book value held by its outside investors:
+
+$$
+v = \widehat{C} V, \qquad \widehat{C}_{jj} = 1 - \sum_i C_{ij},
+$$ {#eq-model-market}
+
+where $\widehat{C}$ is a diagonal matrix. Because $\mathbf{1}^\top \widehat{C} = \mathbf{1}^\top (I - C)$, total market value equals total own value after failures:
+
+$$
+\sum_i v_i = \sum_i \tilde{e}_i = \sum_i \left( m_i + (Dp)_i \right) - \sum_i b_i f_i.
+$$ {#eq-model-total}
+
+The amounts owed and the cancellations of commitments cancel out in the sum, because each is counted once with each sign. Cross-holdings therefore raise total book value but not total market value, which equals the economy's cash and asset value less its failure costs [@elliott2014, p. 3121]. A cancelled commitment moves value from a seller to the failed buyer, and only failure costs destroy value. The economy stores the result of each revaluation, and each firm reads its book value, share price, and failure status from it.
+
+### Demand Shock and Failure Cascades
+
+At step $T_I + 1$, the economy first sets the failure threshold and failure cost of each firm from its market value at the end of the investment phase, $v_i^{\text{pre}}$:
+
+$$
+\underline{v}_i = \theta \, v_i^{\text{pre}}, \qquad b_i = \underline{v}_i.
+$$ {#eq-model-threshold}
+
+A firm fails when its market value falls below its threshold, $v_i < \underline{v}_i$. As in the simulations of EGJ, a firm that fails loses its threshold value [@elliott2014, p. 3137]. The failure cost makes a firm's value fall discontinuously when the firm crosses its threshold, which is the source of contagion in EGJ [@elliott2014, p. 3122]. Market values count no stake more than once, so a firm's threshold and failure cost depend only on the firm itself. The thresholds and failure costs remain fixed for the rest of the run.
+
+The shock then chooses $\operatorname{round}(h n)$ of the $n$ assets at random, without replacement, where $h$ is the share of assets hit (`shock_share`). The revenue of each chosen asset falls by the share $\delta$ (`shock_size`), and every firm that holds a chosen asset is marked as shocked. Because each firm holds one asset throughout the run, the shock hits the same number of firms as assets.
+
+The economy then revalues the firms and finds failures by the iterative algorithm of EGJ. The algorithm starts from the set of firms that have already failed. It computes own values after failures (@eq-model-own-failures), book values (@eq-model-book), and market values (@eq-model-market). It then marks as failed every firm whose market value is below its threshold and that has not failed before. When no new firm fails, the algorithm stops. Otherwise, it adds the new failures and repeats. Each round with new failures is one wave of the cascade. Because the set of failed firms only grows, the algorithm stops after at most $n$ waves.
+
+Losses reach other firms through two channels. The first is the ownership network, as in EGJ: a failure lowers the failed firm's book value, and therefore the value of every stake in it. The second is the commitments network, which EGJ do not have: a failed firm's commitments are cancelled, so each firm that was selling to it loses what it was still owed. A cancelled commitment is lost in full, regardless of the failed buyer's remaining value.
+
+After the shock, the economy applies the same algorithm at every revaluation, including the revaluation after each investment. Firms can therefore continue to fail in later steps, for example when the revenue of their assets declines or when firms they hold fail. A failed firm remains failed for the rest of the run, even if its market value later rises above its threshold. It earns no revenue, makes no payments, does not invest, and receives no investment. Its stakes, its asset holdings, and the payments it still receives continue to count in its own value, less its failure cost.
+
+## Initialization
+
+The economy creates $n$ firms and $n$ assets. Each firm starts with cash $m_0$ (`START_CASH`) and issues $N_0$ (`FIRM_SHARES`) shares, all held by outside investors. Each asset issues $N_a$ (`ASSET_SHARES`) shares and is given the multiple $M$, the growth rate $g$, and the volatility $\sigma$. The initial revenue of each asset is drawn independently from a lognormal distribution with mean $\bar{R}_0$ (`MEAN_REVENUE`) and log standard deviation $s_R$ (`REVENUE_SPREAD`):
+
+$$
+R_{a,0} = \bar{R}_0 \exp\!\left(s_R Z_a - \tfrac{1}{2} s_R^2\right), \qquad Z_a \sim N(0, 1).
+$$ {#eq-model-initial-revenue}
+
+Firm $i$ holds all shares of asset $i$, so the matrix of asset holdings is the identity matrix, $D = I$. Firms never trade assets, so $D$ remains the identity matrix throughout the run, and each firm's initial revenue sets its initial size. At the start, no firm holds a stake in another, no commitments exist, and failures cannot occur. The economy values the firms, which gives each firm a book value and market value of $m_0 + M R_{i,0}$, and the data collector records the initial state as step 0.
+
+The starting parameters of firms and assets are calibrated to the quarterly revenue and cash holdings of large AI firms. The Initialization appendix gives the sources and the estimation of these values. The remaining parameters are set by assumption and have not been calibrated.
+
+## Parameters
+
+@tbl-model-parameters lists every parameter of the model and its default value. The first group consists of the arguments of `Economy`, which can be set for each run. The second group consists of constants in `model.py`, which apply to every run.
+
+| Symbol | Description | Implementation | Default | Basis |
+|---|-------------|------|---:|-----|
+| $n$ | Number of firms, and of assets | `num_firms` | 10 | Assumption |
+| $k$ | Share of each investment that the investee commits to spend on the investor's products | `k` | 0.5 | Assumption |
+| $T_I$ | Number of steps in the investment phase | `invest_steps` | 50 | Assumption |
+| $T$ | Final step of a run | `total_steps` | 100 | Assumption |
+| $\rho$ | Probability that a firm invests in a step | `invest_prob` | 0.2 | Assumption |
+| $\alpha$ | Share of its cash that a firm invests | `invest_share` | 0.1 | Assumption |
+| | Whether targets are chosen in proportion to book value | `invest_by_value` | `True` | Assumption |
+| $\delta$ | Share of revenue that each shocked asset loses | `shock_size` | 0.8 | Assumption |
+| $h$ | Share of assets that the shock hits | `shock_share` | 0.3 | Assumption |
+| $\theta$ | Failure threshold, as a share of market value before the shock | `threshold` | 0.8 | Assumption |
+| | Seed of the random number generators | `seed` | `None` | |
+| $\bar{R}_0$ | Mean initial revenue of an asset per step | `MEAN_REVENUE` | 74 | Calibrated |
+| $s_R$ | Standard deviation of initial log revenue across assets | `REVENUE_SPREAD` | 1.0 | Calibrated |
+| $M$ | Asset value per unit of revenue per step | `REVENUE_MULTIPLE` | 50 | Calibrated |
+| $g$ | Expected growth rate of asset revenue per step, continuously compounded | `GROWTH` | 0.03 | Calibrated |
+| $\sigma$ | Standard deviation of log growth of asset revenue per step | `VOLATILITY` | 0.04 | Calibrated |
+| $m_0$ | Starting cash of each firm | `START_CASH` | 82 | Calibrated |
+| $N_a$ | Shares issued by each asset | `ASSET_SHARES` | 100 | Normalization |
+| $N_0$ | Shares issued by each firm at the start | `FIRM_SHARES` | 100 | Normalization |
+| $\pi$ | Share of asset revenue that a firm keeps as cash | `MARGIN` | 0.2 | Assumption |
+| $L$ | Number of steps over which a commitment is paid | `COMMITMENT_STEPS` | 10 | Assumption |
+
+: Model Parameters {#tbl-model-parameters apa-note="One step represents one quarter, and money is in billions of US dollars. A calibrated parameter is set from data on large AI firms, as described in the Initialization appendix. A normalization sets share prices but not the value of any holding. A seed of `None` draws a new seed for each run."}
+
+## Outputs
+
+The data collector records the state of the economy at step 0 and at the end of every step. @tbl-model-outputs lists the outputs. The economy-level outputs summarize values, circularity, the structure of the ownership network, and failures. The firm-level outputs record each firm's values, revenue, and status.
+
+| Output | Level | Definition |
+|---|---|-----------|
+| `book_value` | Economy | Total book value, $\sum_i V_i$ |
+| `market_value` | Economy | Total market value, $\sum_i v_i$ |
+| `inflation` | Economy | Total book value divided by total market value, $\sum_i V_i / \sum_i v_i$ |
+| `circular_share` | Economy | Total amount still owed under commitments divided by total own value, $\sum_{i,j} O_{ij} / \sum_i e_i$ |
+| `concentration` | Economy | Herfindahl index of book values, $\sum_i \left( V_i / \sum_l V_l \right)^2$ |
+| `integration` | Economy | Average fraction of a firm held by other firms, $\frac{1}{n} \sum_j \sum_i C_{ij}$ |
+| `diversification` | Economy | Average number of firms holding a stake in a firm, the number of ownership edges divided by $n$ |
+| `failures` | Economy | Number of failed firms |
+| `contagion_failures` | Economy | Number of failed firms that the shock did not hit |
+| `waves` | Economy | Number of waves of failures in all revaluations so far |
+| `book_value` | Firm | Book value, $V_i$ |
+| `asset_revenue` | Firm | The firm's share of its assets' revenue per step, $\sum_a D_{ia} R_a$ |
+| `circular_revenue` | Firm | Payments per step that other firms have committed to the firm |
+| `circular_share` | Firm | Amount still owed to the firm divided by its own value, $\sum_j O_{ij} / e_i$ |
+| `shocked` | Firm | Whether the shock hit an asset that the firm holds |
+| `failed` | Firm | Whether the firm has failed |
+
+: Model Outputs {#tbl-model-outputs apa-note="Own value $e_i$ is measured before failures. The Herfindahl index equals $1/n$ when all firms have equal book values and 1 when one firm has all book value."}
+
+The measures of integration and diversification correspond to the two features of a network of cross-holdings that EGJ identify as governing the spread of failures [@elliott2014, pp. 3116–3117]. Integration is the extent to which firms are held by other firms rather than by outside investors, and diversification is the number of firms across which those holdings are spread. Because ownership edges are never removed, both measures include stakes in failed firms. The number of failed firms that the shock did not hit is a lower bound on the number of failures caused by contagion, because a firm that the shock hit can also fail through the failure of firms it holds or sells to.
+
+## Implementation
+
+The model is written in Python. The agents and the schedule use Mesa 3.5.2, the networks use NetworkX 3.7, and the valuation uses NumPy. The economy is defined in `model.py`, firms in `firms.py`, and assets in `assets.py`. The valuation and the failure cascade are defined in `valuation.py` as functions of arrays only, so that they can be checked independently of the agents and the networks. A method of an agent changes only that agent's own attributes, and every operation that changes two firms at once, such as an investment or a purchase payment, is a method of the economy. The script `main.py` runs the model once, `experiment.py` runs it for several values of $k$ and seeds, and `app.py` provides an interactive dashboard.
+
+Every random draw uses the economy's seeded random number generators. These draws are the initial revenues, the revenue shocks of the geometric Brownian motion, the order in which firms are activated, each firm's decision to invest, the choice of each target, and the choice of the assets that the shock hits. A run is therefore fully determined by its seed and its parameters, and two runs with the same seed and parameters produce identical outputs.
+
+## Assumptions and Simplifications
+
+The model rests on several assumptions that simplify the behavior of firms. Firms follow fixed probabilistic rules for investment. They do not form expectations, evaluate the returns of a deal, negotiate its terms, or learn from past outcomes. Every investment is a fixed share of the investor's cash, and an investee accepts every investment. Apart from the investor's cash and the exclusion of failed firms, the rule that weights targets by book value is the only link between a firm's choices and the state of the economy.
+
+The model also simplifies the firms' businesses. Each firm holds one asset for the whole run, and the assets differ only in their initial revenue. Investment does not raise the revenue of an asset. Purchases under a commitment are transfers of cash: the seller keeps the full payment and bears no cost of supplying its products, and the products do not raise the buyer's revenue or value. Circular deals therefore move value between firms but do not create it. Asset value is a fixed multiple of revenue, so values respond to changes in revenue but not to changes in expectations about growth or risk. A commitment is valued at its remaining payments without discounting.
+
+The terms of investment favor the investor when $k > 0$. New shares are priced at the target's book value per share before the deal, but the target keeps only $(1 - k)A$ of the proceeds in value. Value therefore moves from the target's existing shareholders to the investor (@eq-model-transfer). Outside investors never sell shares, and firms never sell stakes, so the ownership network only grows.
+
+The representation of failure follows the simulations of EGJ, with several consequences. Failures are possible only from the shock onward, and the thresholds are fixed at their levels just before the shock. A failure cost equal to the threshold can exceed a firm's remaining value, so the market value of a failed firm can become negative, and the model has no limited liability. A failed firm remains failed, and its asset continues to follow @eq-model-gbm, so the value of failed firms can rise after the shock. A failed firm's commitments as a buyer are cancelled in full, whereas a failed seller continues to receive its payments. Only a failed buyer stops paying, so a shocked firm that survives continues to pay its commitments. The model does not require cash to remain non-negative when a buyer pays its commitments.
+
+Finally, the shock is a single event. It reduces the revenue of a fixed share of assets once, by a fixed share, at a step at which no revenue is earned and no payments or investments are made. The concentration of book values, measured by the Herfindahl index, is not meaningful when total book value is close to zero or negative, which can occur after widespread failures.

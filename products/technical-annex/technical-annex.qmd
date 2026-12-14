@@ -1,0 +1,61 @@
+---
+title: |
+  Firm Valuation and Financial Contagion in Circular Investment Networks:\
+  An Agent-Based Model
+subtitle: "Technical Annex"
+shorttitle: "Contagion in Circular Investment Networks"
+author:
+  - name: Samantha R. Lawrence
+    corresponding: true
+    email: slawre2@gmu.edu
+    affiliations:
+      - id: gmu
+        name: George Mason University
+        department: Department of Computational and Data Sciences
+  - name: Robert C. Schwanbeck V
+    email: rschwanb@gmu.edu
+    orcid: 0009-0003-8768-5304
+    affiliations:
+      - ref: gmu
+  - name: Thomas J. Bischoff
+    email: tbischof@gmu.edu
+    orcid: 0009-0000-0940-312X
+    affiliations:
+      - ref: gmu
+course: "CSS 600: Introduction to Computational Social Science"
+professor: "Professor Dale Rothman"
+duedate: "December 14, 2026"
+author-note:
+  disclosures:
+    related-report: >-
+      This is a technical annex for the paper "Firm Valuation and Financial
+      Contagion in Circular Investment Networks: An Agent-Based Model". The
+      paper was prepared for CSS 600: Introduction to Computational
+      Social Science (Professor Dale Rothman), due December 14, 2026.
+keywords: [agent-based modeling, financial networks, circular investment, financial contagion]
+bibliography: references.bib
+floatsintext: true
+format:
+  pdf:
+    include-in-header:
+      text: |
+        \usepackage{changepage}
+execute:
+  echo: false
+  warning: false
+---
+
+{{< include model.qmd >}}
+
+{{< include calibration.qmd >}}
+
+{{< include validation.qmd >}}
+
+{{< include experiments.qmd >}}
+
+{{< pagebreak >}}
+
+# References
+
+::: {#refs}
+:::
