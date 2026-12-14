@@ -1,7 +1,7 @@
 ---
 title: |
-  Firm Valuation and Financial Contagion in Circular Investment Networks:\
-  An Agent-Based Model
+  An Agent-Based Model of Firm Valuation and Financial Contagion in Circular
+  Investment Networks
 subtitle: "Research Report"
 shorttitle: "Contagion in Circular Investment Networks"
 author:
@@ -30,6 +30,12 @@ author-note:
     related-report: >-
       This paper was prepared for CSS 600: Introduction to Computational
       Social Science (Professor Dale Rothman), due December 14, 2026.
+      We used Claude, a generative AI tool [@anthropic2026], to support the
+      literature review, model design and development, and the drafting and
+      formatting of this report. We reviewed and verified all AI-generated
+      content and take full responsibility for the results and products of
+      the research. All documentation, data, and code can be found at
+      https://github.com/samantharosempanu/investment-abm.
 abstract: |
   Leading artificial intelligence (AI) firms have invested heavily in one
   another, often through circular deals in which the funded firm also buys the
