@@ -1,0 +1,378 @@
+# Methods
+
+We developed an agent-based model of circular investment among firms. In a
+circular investment, one firm buys an equity stake in another, and the firm that
+receives the investment commits to spend part of it on the investing firm's
+products. The model is inspired by recent deals among artificial intelligence
+(AI) firms, and its starting values are calibrated to large AI firms. Its rules,
+however, apply to circular investment among firms in general. The model extends
+the financial network model of @elliott2014 [hereafter EGJ], in which the
+network of cross-holdings is fixed, by letting that network form through the
+firms' own investments. The model is written in Python, with Mesa 3.5.2,
+NetworkX 3.7, and NumPy 2.5.4. This section gives an overview of the model,
+following the overview elements of the Overview, Design concepts, and Details
+(ODD) protocol [@grimm2020], and then describes the experiments. The Technical
+Annex describes the model and its calibration in full.
+
+## Model Overview
+
+The model has two kinds of agents, firms and assets. Assets generate revenue
+from end users outside the network of firms. Firms hold cash, shares of assets,
+stakes in other firms, and purchase commitments to and from other firms. As in
+EGJ, outside investors hold every share of a firm that no other firm holds.
+Outside investors are not agents, and they never trade. The economy, the
+top-level object of the model, holds the agents and three directed networks,
+which record the firms' holdings of assets, the firms' stakes in one another,
+and the purchase commitments between firms. By default, a run has 10 firms and
+10 assets. One step represents one quarter, and money is measured in billions of
+US dollars.
+
+A run has three phases. Steps 1 to $T_I$ form the investment phase. Each step of
+this phase consists of the following actions, in this order.
+
+1. The revenue of each asset moves one step along a random path.
+2. Each firm that has not failed adds a share $\pi$ of its asset revenue to its
+   cash. The remaining revenue is assumed to pay costs outside the network of
+   firms.
+3. Each firm pays one installment of each of its purchase commitments.
+4. The economy values every firm.
+5. The firms are activated one at a time, in a random order. Each firm may
+   invest in another firm, and the economy values every firm again after each
+   investment.
+
+Step $T_I + 1$ is the demand shock. During this step, no revenue is earned, no
+payments are made, and no firm invests. The steps after the shock, up to the
+final step $T$, repeat the schedule of the investment phase, and firms can fail
+at every valuation.
+
+## Assets
+
+Following EGJ, the value of every firm derives ultimately from a set of
+primitive assets. Each asset stands for a line of business. Firm $i$ holds all
+shares of asset $i$ throughout the run. The revenue of asset $a$ per step,
+$R_{a,t}$, follows a geometric Brownian motion with expected growth rate $g$ and
+volatility $\sigma$ [@dixit1994]. The model uses the exact one-step update of
+this process:
+
+$$
+R_{a,t+1} = R_{a,t} \exp\!\left(g - \tfrac{1}{2}\sigma^2
++ \sigma \varepsilon_{a,t+1}\right),
+\qquad \varepsilon_{a,t+1} \sim N(0, 1).
+$$ {#eq-gbm}
+
+Revenue therefore remains positive, and its expected value grows by a factor of
+$e^{g}$ per step. The value of an asset is a constant multiple of its revenue,
+$p_{a,t} = M R_{a,t}$. A constant multiple is the value of a claim on such a
+cash flow when the claim is discounted at a constant rate above its growth rate
+[@goldstein2001]. Every asset has the same $M$, $g$, and $\sigma$. Assets differ
+only in their initial revenue, which is drawn from a lognormal distribution.
+
+## Investment and Circular Deals
+
+When a firm that has not failed is activated, it invests with probability
+$\rho$. It invests a share $\alpha$ of its cash, $A = \alpha m_i$, in another
+firm that has not failed. By default, the investing firm chooses each target
+with probability proportional to the target's book value, as a value-weighted
+portfolio would. Larger firms are therefore more likely to receive new stakes,
+which is a form of preferential attachment [@barabasi1999]. Under the
+alternative rule, the investing firm chooses each target with equal probability.
+
+The investing firm buys newly issued shares of the target at the target's book
+value per share. The amount $A$ moves from the investing firm's cash to the
+target's cash. In return, the target commits to spend $kA$ on the investing
+firm's products, in $L$ equal installments over the following steps. The
+parameter $k$, which ranges from 0 to 1, is the degree of circularity. With
+$k = 0$, an investment is an ordinary equity investment, which provides the
+baseline without circular deals.
+
+A purchase under a commitment is a transfer of cash. The seller keeps the whole
+payment, and the products bought are not modeled. The target's own value rises
+by only $(1 - k)A$, because it receives $A$ in cash and owes $kA$ in purchases.
+Because new shares are priced at the target's book value before the deal, a deal
+with $k > 0$ moves value from the target's existing shareholders to the
+investing firm. Firms never sell their stakes, and outside investors never sell
+their shares. Every firm therefore always has some outside investors.
+
+## Firm Valuation
+
+The economy values firms with the framework of EGJ, extended to include cash and
+purchase commitments. The own value of firm $i$ is
+
+$$
+e_i = m_i + (Dp)_i + \sum_j O_{ij} - \sum_j O_{ji},
+$$ {#eq-own}
+
+where $m_i$ is the firm's cash, and $(Dp)_i = \sum_a D_{ia} p_{a}$ is the value
+of its asset holdings, with $D_{ia}$ the fraction of asset $a$ that firm $i$
+holds. The term $O_{ij}$ is the total that firm $j$ still owes firm $i$ under
+purchase commitments, without discounting. A commitment counts for both the
+seller and the buyer, so signing a commitment leaves total own value unchanged.
+
+Let $C_{ij}$ be the fraction of firm $j$'s shares held by firm $i$. As in EGJ, a
+firm's book value is its own value plus the value of its stakes in other firms,
+so book values solve a linear system:
+
+$$
+V = C V + \tilde{e} \quad\Longrightarrow\quad V = (I - C)^{-1} \tilde{e},
+$$ {#eq-book}
+
+where $\tilde{e}$ is own value after failures, which the next subsection
+describes. Summed over firms, book values count the same underlying value more
+than once [@elliott2014, pp. 3120–3121]. A firm's market value is the part of
+its book value held by its outside investors:
+
+$$
+v = \widehat{C} V, \qquad \widehat{C}_{jj} = 1 - \sum_i C_{ij},
+$$ {#eq-market}
+
+where $\widehat{C}$ is a diagonal matrix. Total market value equals the
+economy's cash and asset value, less any failure costs. Cross-holdings therefore
+raise total book value, but they do not raise the economy's underlying wealth.
+We measure this effect as inflation, the ratio of total book value to total
+market value. A firm issues new shares at its book value per share, $V_i / N_i$,
+where $N_i$ is the number of shares that it has issued.
+
+## Demand Shock and Failure Cascades
+
+At step $T_I + 1$, each firm's failure threshold is set to a share $\theta$ of
+its market value at the end of the investment phase. A firm fails when its
+market value falls below its threshold. As in the simulations of EGJ, a firm
+that fails then loses a failure cost equal to its threshold value [@elliott2014,
+p. 3137]. This discontinuous loss is the source of contagion in EGJ
+[@elliott2014, p. 3122]. The shock then reduces the revenue of a randomly chosen
+share $h$ of the assets by the share $\delta$. The firms that hold these assets
+are marked as shocked.
+
+Own value after failures, $\tilde{e}$, subtracts the failure cost of each failed
+firm. It also cancels the failed firm's purchase commitments on both sides: the
+firm's sellers lose what it still owed them, and the firm no longer owes it.
+Failures cascade as in EGJ. The economy computes book and market values, marks
+as failed every firm whose market value is below its threshold, and repeats the
+calculation until no new firm fails. Each round with new failures is one wave of
+the cascade. Losses spread through two channels. The first channel is the
+network of stakes, as in EGJ. The second channel is the network of purchase
+commitments, which EGJ do not model.
+
+The thresholds and failure costs remain fixed after the shock, and the same
+procedure applies at every later valuation. A failed firm remains failed for the
+rest of the run. It earns no revenue, makes no payments, does not invest, and
+receives no investment. However, its asset continues to follow @eq-gbm, and its
+holdings continue to count in its value. Because a failure cost can exceed a
+firm's remaining value, the market value of a failed firm can become negative.
+
+## Calibration and Parameters
+
+@tbl-parameters lists the parameters of the model and their default values. Six
+parameters are calibrated to the eight public firms in recent circular
+investment deals among AI firms: Nvidia, Microsoft, Oracle, AMD, Broadcom,
+Amazon, Alphabet, and Meta. The firms' quarterly revenue and cash holdings come
+from their filings with the U.S. Securities and Exchange Commission [@sec2026].
+The revenue multiple comes from industry ratios of enterprise value to revenue
+[@damodaran2026sales]. The growth rate and the volatility are estimated from the
+firms' seasonally adjusted quarterly revenue over the five years to
+September 2026. The median firm's revenue grew at a rate of 0.038 per quarter.
+We set $g = 0.03$, because high growth rarely persists [@chan2003]. The
+parameters of investment, purchase commitments, the shock, and failure are
+assumptions. The Technical Annex gives the data and the reasons for each
+calibrated value.
+
+| Symbol | Parameter | Default | Basis |
+|---|-------------|---:|---|
+| $n$ | Number of firms, and of assets | 10 | Assumption |
+| $T_I$ | Steps in the investment phase | 50 | Assumption |
+| $T$ | Final step of a run | 100 | Assumption |
+| $\rho$ | Probability that a firm invests in a step | 0.2 | Assumption |
+| $\alpha$ | Share of its cash that a firm invests | 0.1 | Assumption |
+| | Rule for choosing targets | By book value | Assumption |
+| $k$ | Degree of circularity: share of an investment that the target commits to spend on the investing firm's products | 0.5 | Assumption |
+| $L$ | Steps over which a purchase commitment is paid | 10 | Assumption |
+| $\pi$ | Share of asset revenue that a firm keeps as cash | 0.2 | Assumption |
+| $\delta$ | Share of revenue that each shocked asset loses | 0.8 | Assumption |
+| $h$ | Share of assets that the shock hits | 0.3 | Assumption |
+| $\theta$ | Failure threshold, as a share of market value before the shock | 0.8 | Assumption |
+| $\bar{R}_0$ | Mean initial revenue of an asset (billions of US dollars per quarter) | 74 | Calibrated |
+| $s_R$ | Standard deviation of initial log revenue across assets | 1.0 | Calibrated |
+| $M$ | Revenue multiple: asset value per unit of revenue per quarter | 50 | Calibrated |
+| $g$ | Expected growth rate of revenue per quarter, continuously compounded | 0.03 | Calibrated |
+| $\sigma$ | Volatility: standard deviation of log revenue growth per quarter | 0.04 | Calibrated |
+| $m_0$ | Starting cash of each firm (billions of US dollars) | 82 | Calibrated |
+
+: Model Parameters {#tbl-parameters apa-note="One step represents one quarter. Calibrated parameters are set from data on eight large AI firms, as described in the text and in the Technical Annex. Assumed parameters are not calibrated. Each firm and each asset issues 100 shares at the start, which is a normalization: it sets share prices but not the value of any holding."}
+
+## Validation
+
+[Placeholder: Summarize the checks of the model and their outcomes, in one or
+two paragraphs, and refer to the Technical Annex for the full description. The
+planned checks are the following.
+
+- Verification: the valuation reproduces the accounting identity of EGJ, and
+  runs reproduce from their seeds.
+- Calibration targets: simulated asset revenue matches the calibrated growth
+  rate, volatility, and initial distribution.
+- Face validity: the networks that form have plausible integration,
+  diversification, and concentration.
+- Sensitivity: the main results hold under other values of the assumed
+  parameters.]
+
+## Experimental Design
+
+The research questions concern the degree of circularity and the integration and
+diversification of cross-holdings. Following EGJ [@elliott2014, pp. 3116–3117],
+integration is the average share of a firm held by other firms. Diversification
+is the average number of firms that hold a stake in each firm. Circularity is a
+parameter of the model, but integration and diversification are not, because
+they emerge from the firms' investments. We therefore varied integration and
+diversification indirectly, through the size, frequency, and duration of
+investment.
+
+We ran five experiments in the model's interactive dashboard (@tbl-experiments).
+Each experiment varied one parameter, or one pair of parameters, from a common
+baseline. The baseline used the defaults in @tbl-parameters, except for a
+failure threshold of $\theta = 0.90$. Experiment 4 varied the degree of
+circularity, and it addresses the first research question. Experiments 2 and 3
+varied the size, frequency, and duration of investment, and they address the
+second research question. Experiment 1 examined how failures respond to the size
+of the shock. Experiment 5 examined whether choosing targets by book value
+concentrates value among firms.
+
+Each setting was run once, with a fixed seed. Every random draw uses the
+economy's seeded random number generators, so a run can be reproduced exactly
+from its seed and its parameters. Runs with the same seed start from the same
+firms and assets. However, a setting that changes the number of random draws
+before the shock can lead the shock to hit different assets. Because each
+setting was run once, the experiments show how the model behaves in particular
+runs. They do not estimate how often each outcome occurs.
+
+| Experiment | Parameter varied | Values | Seed | Other changes from the baseline |
+|---|------|------|---:|------|
+| 1. Size of the shock | $\delta$ | 0.10, 0.15, 0.50, 0.80 | 42 | None |
+| 2. Integration | $\alpha$ and $\rho$ | 0.05 and 0.2; 0.30 and 0.2; 0.50 and 0.5; 0.50 and 1.0 | 1 | $\delta = 0.15$ |
+| 3. Length of the investment phase | $T_I$ (steps) | 20, 50, 100, 150 | 42 | $T = T_I + 50$ |
+| 4. Circularity | $k$ | 0, 0.4, 1 | 8 | None |
+| 5. Choice of targets | Rule for choosing targets | By book value; at random | 42 | $\alpha = 0.05$, $\rho = 1.0$ |
+
+: Experiments {#tbl-experiments apa-note="The baseline uses the default parameters, except for a failure threshold of 0.90. Each setting was run once."}
+
+@tbl-outputs lists the outputs that the experiments use. The economy records
+these outputs at the start of a run and at the end of every step. We report the
+network measures at the end of the investment phase, and failures and losses at
+the shock. We also read each firm's market value from the dashboard, to find the
+largest loss among the firms that did not fail.
+
+| Output | Definition |
+|---|-----------|
+| Total book value | Sum of book values, $\sum_i V_i$ |
+| Total market value | Sum of market values, $\sum_i v_i$ |
+| Inflation | Total book value divided by total market value |
+| Circular share | Total amount still owed under purchase commitments divided by total own value, $\sum_{i,j} O_{ij} / \sum_i e_i$ |
+| Concentration | Herfindahl index of book values, $\sum_i \left( V_i / \sum_l V_l \right)^2$ |
+| Integration | Average fraction of a firm held by other firms, $\frac{1}{n} \sum_j \sum_i C_{ij}$ |
+| Diversification | Average number of firms that hold a stake in a firm |
+| Failures | Number of failed firms |
+| Contagion failures | Number of failed firms that the shock did not hit |
+| Waves | Number of waves of failures in all valuations so far |
+| Value lost at the shock | Share of total market value lost from the end of the investment phase to the shock |
+
+: Model Outputs {#tbl-outputs apa-note="The Herfindahl index equals $1/n$ when all firms have equal book values and 1 when one firm has all book value. The number of contagion failures is a lower bound on the number of failures caused by contagion, because a firm that the shock hit can also fail through the failure of other firms."}
+
+## Use of Generative AI
+
+
+
+<!--
+OUTSTANDING QUESTIONS AND DECISIONS
+
+This comment does not appear in the rendered report. Delete it once the items
+are resolved.
+
+1. Which model the paper describes. This draft describes the model in this
+   repository (model.py, assets.py, firms.py, and valuation.py), because that
+   code produced the runs in the Results section. The poster and the
+   restructured repository in "investment-abm copy" (branch tom/documentation,
+   uncommitted) describe a different design: asset costs, loans or negative
+   cash, investors as agents, logit deal probabilities, a book-value failure
+   rule, and a failure cost of 20% of asset value. That design's STATUS.md also
+   notes that no stakes form between firms in its runs yet. If the paper should
+   describe the new design, the Results would need to be rerun with it.
+
+2. Failure threshold. Every experiment in the Results used a threshold of 0.90,
+   but the default in model.py is 0.80. The draft states the default in Table 1
+   and the value of 0.90 in the experimental design. Decide whether to change
+   the default to 0.90, or to give a reason for using 0.90.
+
+3. Values of k in Experiment 4. Table 4 of the Results lists k = 0 twice, with
+   different outcomes. Two runs with the same seed and parameters cannot differ,
+   so one row is mislabeled. Rerunning seed 8 with a threshold of 0.90
+   reproduces the second row exactly at k = 0.4 (0.45% still owed, integration
+   0.077, 55.6% of market value lost, largest loss among surviving firms 6.9%),
+   and at no other multiple of 0.05. The draft therefore gives the values as 0,
+   0.4, and 1. Confirm this value, and correct Table 4.
+
+4. Repeated runs. The Results use one run for each setting, so they cannot say
+   how often an outcome occurs. experiment.py runs k = 0, 0.25, 0.5, 0.75, and 1
+   with 20 seeds each, and the poster reported this experiment, but the Results
+   do not. Decide whether to include it, or to run the five experiments over
+   several seeds.
+
+5. Research questions. The Introduction still has placeholder research
+   questions. The Experimental Design subsection assumes the two questions in
+   that placeholder, and it maps Experiment 4 to the first question and
+   Experiments 2 and 3 to the second. Confirm this mapping once the questions
+   are final.
+
+6. New references. This section cites Grimm et al. (2020) for the ODD protocol
+   and Barabási and Albert (1999) for preferential attachment. Neither was in
+   this report's references.bib. Both entries were added to it, copied from the
+   references.bib in "investment-abm copy". Check both entries against the
+   sources. The Technical Annex's Model section follows the ODD overview and
+   details, but it has no Design Concepts section. The draft therefore says only
+   that the overview follows the ODD protocol's overview elements.
+
+7. Preferential attachment. The Discussion (Experiment 5) asks that the Methods
+   section stop saying that choosing targets by value lets concentration emerge.
+   The draft describes the rule, and the fact that larger firms are more likely
+   to receive stakes, but it makes no claim about concentration.
+
+8. Software citations. Mesa, NetworkX, and NumPy are named with their versions
+   but not cited. APA style recommends citing specialized software. Decide
+   whether to add references for them.
+
+9. Cross-references to the Technical Annex. The annex's calibration.qmd refers
+   to the labels tbl-asset, eq-share-price, and eq-calib. These labels were
+   defined in the previous draft of this file. They no longer exist here, and
+   they would not resolve in a separately rendered annex in any case. The annex
+   needs its own copies, or plain-text references to the report.
+
+10. Table numbering and headings elsewhere in the report. Quarto numbers this
+    section's tables as Tables 1 to 3. The Results section numbers its tables by
+    hand ("Table 1." to "Table 5."), and it has a stray caption, "Baseline
+    settings for all experiments", labeled tbl-settings, under its first table.
+    The numbers will clash. The Background and Results sections also use level-3
+    headings (###) directly under level-1 headings. This section uses level-2
+    headings (##).
+
+11. File format. The course guidelines require written documents in Word or a
+    format that Word can read, and they say not to submit PDF files. report.qmd
+    currently renders only to PDF.
+
+
+12. Figure. The guidelines value figures, and the poster has a diagram of a
+    circular deal (products/poster/figures/deal.svg) that matches this model.
+    Decide whether to add it to this section. A PDF or PNG copy would be needed
+    for rendering.
+
+13. Length. The guidelines suggest about 3,500 words for the main text of the
+    paper. This section is about 1,870 words of prose, without its tables,
+    equations, and this comment. The Background, Results, and Discussion
+    sections are about 950, 1,390, and 1,220 words, so the paper is already near
+    5,400 words before the Introduction is written. Further cuts to this section
+    could move the transfer of value in a deal (Investment and Circular Deals)
+    and the details of calibration to the Technical Annex.
+-->
+
+1. The paper should describe the current repo as it stands, not the copy (which
+   was a backup of my own work).
+2. We are using the default of 0.90. This decision was made because it .
+3. .
+4. We have
+5. 
