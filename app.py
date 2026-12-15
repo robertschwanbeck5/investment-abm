@@ -275,11 +275,11 @@ model_params = {
     },
     "shock_size": Slider("Revenue lost in the shock", 0.8, 0.0, 1.0, 0.05),
     "shock_share": Slider("Share of assets shocked", 0.3, 0.0, 1.0, 0.1),
-    "threshold": Slider("Failure threshold", 0.8, 0.5, 1.0, 0.01),
+    "threshold": Slider("Failure threshold", 0.9, 0.5, 1.0, 0.01),
 }
 
 page = SolaraViz(
-    Economy(seed=42),
+    Economy(seed=42, threshold=model_params["threshold"].value),
     components=[
         (RunStatus, 0),
         (Network, 0),
