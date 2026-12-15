@@ -1,6 +1,6 @@
 # Experiments {#apx-experiments}
 
-The paper reports five experiments. Each varies one aspect of the model from its defaults (@tbl-model-parameters), and each setting was run once. Every run used a failure threshold of 0.90 rather than the default of 0.80, so that a fall of 10% in a firm's market value counts as a failure. @tbl-experiments gives the design.
+The paper reports five experiments. Each varies one aspect of the model from its defaults (@tbl-model-parameters), and each setting was run once. Every run used the default failure threshold of 0.90, so that a fall of 10% in a firm's market value counts as a failure. @tbl-experiments gives the design.
 
 | Experiment | Question | Setting varied | Values | Seed | Other changes |
 |-------|----------|--------|--------|--|------|
