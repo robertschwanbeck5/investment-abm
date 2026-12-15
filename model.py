@@ -86,7 +86,7 @@ class Economy(Model):
         invest_by_value: bool = True,
         shock_size: float = 0.8,
         shock_share: float = 0.3,
-        threshold: float = 0.8,
+        threshold: float = 0.9,
         seed: int | None = None,
     ) -> None:
         super().__init__(rng=seed)

@@ -35,7 +35,7 @@ author-note:
       formatting of this report. We reviewed and verified all AI-generated
       content and take full responsibility for the results and products of
       the research. All documentation, data, and code can be found at
-      https://github.com/samantharosempanu/investment-abm.
+      <https://github.com/samantharosempanu/investment-abm>.
 abstract: |
   Leading artificial intelligence (AI) firms have invested heavily in one
   another, often through circular deals in which the funded firm also buys the

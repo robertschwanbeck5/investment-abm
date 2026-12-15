@@ -189,7 +189,7 @@ calibrated value.
 | $\pi$ | Share of asset revenue that a firm keeps as cash | 0.2 | Assumption |
 | $\delta$ | Share of revenue that each shocked asset loses | 0.8 | Assumption |
 | $h$ | Share of assets that the shock hits | 0.3 | Assumption |
-| $\theta$ | Failure threshold, as a share of market value before the shock | 0.8 | Assumption |
+| $\theta$ | Failure threshold, as a share of market value before the shock | 0.90 | Assumption |
 | $\bar{R}_0$ | Mean initial revenue of an asset (billions of US dollars per quarter) | 74 | Calibrated |
 | $s_R$ | Standard deviation of initial log revenue across assets | 1.0 | Calibrated |
 | $M$ | Revenue multiple: asset value per unit of revenue per quarter | 50 | Calibrated |
@@ -227,13 +227,12 @@ investment.
 
 We ran five experiments in the model's interactive dashboard (@tbl-experiments).
 Each experiment varied one parameter, or one pair of parameters, from a common
-baseline. The baseline used the defaults in @tbl-parameters, except for a
-failure threshold of $\theta = 0.90$. Experiment 4 varied the degree of
-circularity, and it addresses the first research question. Experiments 2 and 3
-varied the size, frequency, and duration of investment, and they address the
-second research question. Experiment 1 examined how failures respond to the size
-of the shock. Experiment 5 examined whether choosing targets by book value
-concentrates value among firms.
+baseline. The baseline used the defaults in @tbl-parameters. Experiment 4 varied
+the degree of circularity, and it addresses the first research question.
+Experiments 2 and 3 varied the size, frequency, and duration of investment, and
+they address the second research question. Experiment 1 examined how failures
+respond to the size of the shock. Experiment 5 examined whether choosing targets
+by book value concentrates value among firms.
 
 Each setting was run once, with a fixed seed. Every random draw uses the
 economy's seeded random number generators, so a run can be reproduced exactly
@@ -251,7 +250,7 @@ runs. They do not estimate how often each outcome occurs.
 | 4. Circularity | $k$ | 0, 0.4, 1 | 8 | None |
 | 5. Choice of targets | Rule for choosing targets | By book value; at random | 42 | $\alpha = 0.05$, $\rho = 1.0$ |
 
-: Experiments {#tbl-experiments apa-note="The baseline uses the default parameters, except for a failure threshold of 0.90. Each setting was run once."}
+: Experiments {#tbl-experiments apa-note="The baseline uses the default parameters. Each setting was run once."}
 
 @tbl-outputs lists the outputs that the experiments use. The economy records
 these outputs at the start of a run and at the end of every step. We report the
@@ -295,10 +294,8 @@ are resolved.
    notes that no stakes form between firms in its runs yet. If the paper should
    describe the new design, the Results would need to be rerun with it.
 
-2. Failure threshold. Every experiment in the Results used a threshold of 0.90,
-   but the default in model.py is 0.80. The draft states the default in Table 1
-   and the value of 0.90 in the experimental design. Decide whether to change
-   the default to 0.90, or to give a reason for using 0.90.
+   The model describes the current repo as it stands, not the copy (which was a
+   backup of my own work).
 
 3. Values of k in Experiment 4. Table 4 of the Results lists k = 0 twice, with
    different outcomes. Two runs with the same seed and parameters cannot differ,

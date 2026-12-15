@@ -1,0 +1,116 @@
+{
+  "sec/CIK0001018724.json.gz": {
+    "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001018724.json",
+    "retrieved": "2026-12-07T01:27:48+00:00",
+    "bytes": 321642,
+    "sha256": "3a8a742f7dddfc432ceb1fbe9e47ccb43ab8290ba82c14bb0bbd7ccf0737abaf"
+  },
+  "sec/CIK0001652044.json.gz": {
+    "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001652044.json",
+    "retrieved": "2026-12-07T01:27:49+00:00",
+    "bytes": 202035,
+    "sha256": "9fcde3def5e10c41d935d8db1b8c8761d4bb1efa5580f26c35e0abdef4aceea9"
+  },
+  "sec/CIK0000789019.json.gz": {
+    "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000789019.json",
+    "retrieved": "2026-12-07T01:27:51+00:00",
+    "bytes": 340367,
+    "sha256": "5f3f65b530fde4dbf3fbb7e596a9ce02a12f1554285732e832628ff4c23a44f9"
+  },
+  "sec/CIK0001045810.json.gz": {
+    "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json",
+    "retrieved": "2026-12-07T01:27:52+00:00",
+    "bytes": 295082,
+    "sha256": "b3dda96e72039fdf4a28284445db515d65728f3d2fcb55533d2b119d2399431a"
+  },
+  "sec/CIK0001326801.json.gz": {
+    "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001326801.json",
+    "retrieved": "2026-12-07T01:27:52+00:00",
+    "bytes": 190844,
+    "sha256": "c43fbcfe4e5bcca0815c29d112d2edc7af9b465acf51d319c7b70c8f5b01da58"
+  },
+  "sec/CIK0001730168.json.gz": {
+    "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001730168.json",
+    "retrieved": "2026-12-07T01:27:55+00:00",
+    "bytes": 147566,
+    "sha256": "ac3338ad7cddd4267e2f34d0f4a7dc89724873c7662842fa8d1b2868941480be"
+  },
+  "sec/CIK0001341439.json.gz": {
+    "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001341439.json",
+    "retrieved": "2026-12-07T01:28:02+00:00",
+    "bytes": 279008,
+    "sha256": "dcc31dc5aff73d5912da087b7b2251c95f86ec46235c0252d41a4c0f7e72d552"
+  },
+  "sec/CIK0000002488.json.gz": {
+    "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000002488.json",
+    "retrieved": "2026-12-07T01:28:05+00:00",
+    "bytes": 277845,
+    "sha256": "3ea44ca7b5f4a4e69db856335ea9bc7b143e63bc3263e10a73085e8cb8988fdc"
+  },
+  "sec/CIK0001769628.json.gz": {
+    "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001769628.json",
+    "retrieved": "2026-12-07T01:28:05+00:00",
+    "bytes": 47305,
+    "sha256": "d0cb27f9ee9202fa4d6329c9aa967e7df33d8695b762ef70dd1a16354cdc1a05"
+  },
+  "damodaran/psdata.xls": {
+    "url": "https://pages.stern.nyu.edu/~adamodar/pc/datasets/psdata.xls",
+    "retrieved": "2026-12-07T01:28:06+00:00",
+    "bytes": 52736,
+    "sha256": "32b37302ccb78c6154f6bb991759dedbda838c1dca4a32fc87878d121e28c42b"
+  },
+  "damodaran/psdata.html": {
+    "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/psdata.html",
+    "retrieved": "2026-12-07T01:28:06+00:00",
+    "bytes": 232156,
+    "sha256": "14b5c270f8c5c348fc897e7ee473f85266e9b2db050664a6d8803cdc3b7ce493"
+  },
+  "damodaran/cash.xls": {
+    "url": "https://pages.stern.nyu.edu/~adamodar/pc/datasets/cash.xls",
+    "retrieved": "2026-12-07T01:28:09+00:00",
+    "bytes": 49152,
+    "sha256": "ec392c8ff47c26a875cf417d86b15cee27262c8cfb8497741ec5e3e86ae8ef78"
+  },
+  "damodaran/cash.html": {
+    "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/cash.html",
+    "retrieved": "2026-12-07T01:28:09+00:00",
+    "bytes": 263486,
+    "sha256": "037775f227d00b58c2df2994f2581de76641f0def1c76e56e7d0ea473efd7a09"
+  },
+  "damodaran/histgr.xls": {
+    "url": "https://pages.stern.nyu.edu/~adamodar/pc/datasets/histgr.xls",
+    "retrieved": "2026-12-07T01:28:09+00:00",
+    "bytes": 54272,
+    "sha256": "449b4caa4897df862e26d3d6e2b9b17de2220442b73caa2b45d17f6734c3c0da"
+  },
+  "damodaran/histgr.html": {
+    "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histgr.html",
+    "retrieved": "2026-12-07T01:28:12+00:00",
+    "bytes": 275220,
+    "sha256": "b56c7241d1f1f06bcd9cae7a346ae8c876f3382e44c0a73a12c0b0a6ab1279b8"
+  },
+  "damodaran/R&D.xls": {
+    "url": "https://pages.stern.nyu.edu/~adamodar/pc/datasets/R&D.xls",
+    "retrieved": "2026-12-07T01:28:14+00:00",
+    "bytes": 61952,
+    "sha256": "d68c44ea85d7615c4dbbb15e3031a8863250a76bf8a68c03ae182bc3989d1286"
+  },
+  "damodaran/R&D.html": {
+    "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/R&D.html",
+    "retrieved": "2026-12-07T01:28:15+00:00",
+    "bytes": 398363,
+    "sha256": "6a1ad26c13457d392cc3776c4bf1209356011ac614396472df013c9ac597b15c"
+  },
+  "damodaran/wacc.xls": {
+    "url": "https://pages.stern.nyu.edu/~adamodar/pc/datasets/wacc.xls",
+    "retrieved": "2026-12-07T01:28:15+00:00",
+    "bytes": 77312,
+    "sha256": "d38b149c731bba6847d077ef67c9a4bfa0a54f947ba480b2f9ea89f5451d39a6"
+  },
+  "damodaran/wacc.html": {
+    "url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/wacc.html",
+    "retrieved": "2026-12-07T01:28:16+00:00",
+    "bytes": 405334,
+    "sha256": "04a4dd2188cbc9081d232b14599c299487ca67d54fb8e7e397bc4b8a2246d8e8"
+  }
+}
