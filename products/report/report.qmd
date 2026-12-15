@@ -8,6 +8,7 @@ author:
   - name: Samantha R. Lawrence
     email: slawre2@gmu.edu
     orcid: 0009-0009-4026-2842
+    corresponding: true
     affiliations:
       - id: gmu
         name: George Mason University
@@ -84,4 +85,5 @@ execute:
 
 # References
 
-::: {#refs} :::
+::: {#refs}
+:::

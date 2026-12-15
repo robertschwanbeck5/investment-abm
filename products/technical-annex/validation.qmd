@@ -1,0 +1,52 @@
+# Verification and Validation {#apx-validation}
+
+Verification checks that the code does what the Model section describes. Validation checks whether the model reproduces the patterns that theory and data lead us to expect. The tests are in `tests/test_model.py` and run with `python -m pytest tests/test_model.py` from the root of the repository. All 27 tests pass, in about five seconds.
+
+## Verification
+
+@tbl-verification lists the tests. The first two check the valuation against cases with known answers, and the third checks simulated revenue against its calibrated targets. The next three check that the model's rules hold at every step of a run. The next three turn one mechanism off at a time and check that its effects disappear. The last reruns each run reported in the paper's Results and checks its outcomes.
+
+| Test | What it checks | Result |
+|---------|------------------------------|---------|
+| Worked example | For three firms whose assets are each worth 1 and that hold 10% to 30% of one another, `solve_values` gives the book values 1.50, 1.75, and 1.50 and the market values 0.90, 1.05, and 1.05, which sum to 3, as found by hand. | Passes |
+| Value accounting | Before the shock, total market value equals total own value at every step (@eq-model-total), and every firm's book value is at least its market value. | Passes; largest difference $3 \times 10^{-16}$ |
+| Calibration targets | Over 40 runs without investment, quarterly log growth of revenue has a mean of 0.029 and a standard deviation of 0.040, matching $g - \sigma^2/2$ and $\sigma$. Initial revenues have a mean of 77.5 and a standard deviation of log revenue of 1.03, against 74 and 1.0. | Passes |
+| Outside holders | Every firm keeps some outside holders at every step, even when firms invest half their cash at every step, so that $I - C$ remains invertible. | Passes |
+| Reproducibility | Two runs with the same seed and settings produce identical outputs, and a different seed produces different outputs. | Passes |
+| Purchases as transfers | Total market value at step 50 is the same for $k = 0$, 0.5, and 1 (seed 8), because purchase payments move cash between firms without creating it. | Passes |
+| No circularity | With $k = 0$, no firm owes another anything at any step. | Passes |
+| No investment | With a probability of investing of 0, integration and diversification remain 0, and book value equals market value. | Passes |
+| No shock | A shock that removes no revenue fails no firm and leaves total market value unchanged. | Passes |
+| Reported runs | Each of the 16 distinct runs in the Results gives the reported number of failed firms and the reported loss of market value at the shock, to within 0.05 percentage points. | Passes |
+
+: Verification Tests {#tbl-verification}
+
+## Sensitivity and Extreme Conditions
+
+Two further tests vary the failure threshold and the size of the shock in the baseline run, with seed 42 and the other settings at their defaults, including a failure threshold of 0.90 where the threshold is not varied. A stricter threshold or a larger shock never fails fewer firms (@tbl-threshold and @tbl-shock-size).
+
+| Failure threshold | 0.50 | 0.60 | 0.70 | 0.80 | 0.85 | 0.90 | 0.95 | 1.00 |
+|---|---|---|---|---|---|---|---|---|
+| Failed firms | 3 | 3 | 3 | 3 | 3 | 3 | 4 | 10 |
+| Market value lost | 20.4% | 22.0% | 23.7% | 25.4% | 26.2% | 27.1% | 38.3% | 112.0% |
+
+: Outcomes at the Shock by Failure Threshold {#tbl-threshold}
+
+| Revenue lost | 0% | 10% | 15% | 20% | 30% | 50% | 80% | 100% |
+|---|---|---|---|---|---|---|---|---|
+| Failed firms | 0 | 0 | 3 | 3 | 3 | 3 | 3 | 3 |
+| Market value lost | 0.0% | 1.5% | 17.3% | 18.1% | 19.6% | 22.6% | 27.1% | 30.1% |
+
+: Outcomes at the Shock by Revenue Lost {#tbl-shock-size}
+
+Between thresholds of 0.50 and 0.90, the same three firms fail, and only the failure costs, which equal the threshold value, change the loss. At 0.95, one firm that the shock did not hit fails as well. At 1.00, any loss of value counts as a failure, so every firm fails, and the failure costs push total market value below zero. Across shock sizes, failures jump from none to three between 10% and 15% of revenue lost, and larger shocks add only their direct effect on the three firms that were hit.
+
+## Validation
+
+The model reproduces three patterns from @elliott2014. Failures make values fall discontinuously, so a small increase in the shock moves the economy from no failures to several (@tbl-shock-size). In the runs of the second experiment, cascades rose and then fell as integration increased. And cross-holdings raise total book value above total market value without raising the economy's underlying value: in that experiment, total book value reached 3.36 times total market value.
+
+The inputs are partly validated by data. The initial revenue, the revenue multiple, the growth and volatility of revenue, and the starting cash are calibrated to eight large AI firms, as the Initialization section describes. The other parameters, including the frequency and size of investments, $k$, the shock, and the failure threshold, are assumptions. No data on failures among AI firms exist against which to test the model's cascades, so the model is validated for its mechanisms, not for its predictions.
+
+## Known Behaviors
+
+The runs also show the behaviors described under Assumptions and Simplifications in the Model section. Total market value can fall below zero, as at a threshold of 1.00 in @tbl-threshold, because a failure cost can exceed a failed firm's remaining value. A failed firm's asset keeps growing, so total value recovers after a collapse. A failed seller keeps receiving payments from surviving buyers. And the Herfindahl index of book values is not meaningful when total book value is near zero. For these reasons, the paper reports outcomes at the shock rather than the path after it.

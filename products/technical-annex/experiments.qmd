@@ -1,24 +1,39 @@
 # Experiments {#apx-experiments}
 
-[Placeholder: Document the original model, purpose, modifications,
-initialization, testing, and experiments.]
+The paper reports five experiments. Each varies one aspect of the model from its defaults (@tbl-model-parameters), and each setting was run once. Every run used the default failure threshold of 0.90, so that a fall of 10% in a firm's market value counts as a failure. @tbl-experiments gives the design.
 
-## Testing
+| Experiment | Question | Setting varied | Values | Seed | Other changes |
+|-------|----------|--------|--------|--|------|
+| 1. The failure cliff | How do failures respond to the size of the shock? | Revenue lost by each shocked asset, $\delta$ | 0.10, 0.15, 0.50, 0.80 | 42 | None |
+| 2. Integration | How do integration and diversification shape cascades? | Share of cash invested, $\alpha$, and probability of investing, $\rho$ | 0.05 and 0.2; 0.30 and 0.2; 0.50 and 0.5; 0.50 and 1.0 | 1 | $\delta = 0.15$ |
+| 3. Length of the investment phase | How does a longer boom change the network and the cascade? | Steps in the investment phase, $T_I$ | 20, 50, 100, 150 | 42 | $T = T_I + 50$ |
+| 4. Circularity | How does circularity affect values and failures? | $k$ | 0, 0.5, 1 | 8 | None |
+| 5. Choice of targets | Does choosing targets by book value concentrate value? | Rule for choosing targets | By book value; at random | 42 | $\alpha = 0.05$, $\rho = 1$ |
 
-```{python}
-#| echo: false
-import numpy as np
+: Design of the Experiments {#tbl-experiments}
 
-C = np.array([[0.0, 0.2, 0.1],
-              [0.3, 0.0, 0.2],
-              [0.1, 0.2, 0.0]])
-D, p = np.eye(3), np.ones(3)
+The first experiment examines how failures respond to the size of the shock. The second and third address the second research question: the second changes how much firms invest in one another, and the third changes how long they invest before the shock. The fourth addresses the first research question, about circularity. The fifth tests whether choosing targets in proportion to book value, a form of preferential attachment, concentrates value.
 
-V = np.linalg.solve(np.eye(3) - C, D @ p)
-v = np.diag(1 - C.sum(axis=0)) @ V
-v.round(3)
+## Outputs
+
+Each run records the outputs in @tbl-model-outputs at every step. The paper reports them at two points. At the end of the investment phase, step $T_I$, it reports integration, diversification, concentration, and the payments still owed under purchase commitments as a share of own value. At the shock, step $T_I + 1$, it reports the firms that the shock hit, the number of failed firms, the number of failed firms that the shock did not hit, the number of waves of the cascade, and the share of total market value lost. The fourth experiment also reports the largest loss of market value among the firms that did not fail.
+
+## Reproducing the Runs
+
+All runs were made in the dashboard (`app.py`), by setting the parameters, entering the seed, and pressing Reset. Each run can also be reproduced in code. For example, the second run of the second experiment is
+
+```python
+from model import Economy
+
+model = Economy(seed=1, threshold=0.9, shock_size=0.15,
+                invest_share=0.30, invest_prob=0.2)
+for _ in range(model.total_steps):
+    model.step()
+model.datacollector.get_model_vars_dataframe()
 ```
 
-Using @eq-market, total market value is `{python} f"{v.sum():.2f}"`, the same as
-total primitive asset value ($\mathbf{1}^\top p = 3$): cross-holdings move value
-around but do not create it.
+The test `test_reproduces_the_reported_runs` in `tests/test_model.py` reruns every run in the paper and checks its failures and loss of market value, as described under Verification and Validation.
+
+## Seeds
+
+Seed 42 is the dashboard's default. Seeds 1 and 8 were chosen to show, in a single run, the mechanism that the second and fourth experiments examine. Because each setting was run once, the experiments show what the model can do, not how often it does it. Repeating each setting over many seeds would estimate how often each outcome occurs.
