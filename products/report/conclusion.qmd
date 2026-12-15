@@ -1,4 +1,42 @@
 # Conclusion
 
-[Placeholder: Summarize the paper's main contributions.
-]
+We built an agent-based model in which firms invest in one another, and in each
+investment, the funded firm can commit to buy the investor's products. The model
+values firms with the framework of @elliott2014, in which the network of
+cross-holdings is fixed. In our model, the network of equity stakes and purchase
+commitments forms from the firms' own investments during the investment phase.
+
+Our first research question asked how the degree of circularity affects firm
+values and failures after a fall in end-user demand. In our runs, circularity
+changed both very little. When k rose from 0 to 1, the same three firms failed,
+and the total market value lost at the shock moved only from 55.4% to 55.7%.
+The purchase commitments stayed small relative to firm values.
+
+ Our second question concerned integration and diversification. Failures came as a cliff. When the shock removed 10% of the revenue of the three firms that it hit, none of them failed,
+but at 15%, all three failed in a single wave. Failure cascades occurred at
+intermediate integration. With the smallest stakes, no failure spread beyond
+the firms that the shock hit, and in the two most integrated runs, no firm
+failed. Diversification mostly rose with integration, so our runs say less about
+its separate effect. In the two runs that differed only in the size of the
+stakes, with the same number of holders per firm, failures rose from three to
+ten.
+
+For circular investment among AI firms, our results suggest that contagion in
+the model depends more on how much firms come to own one another than on the
+purchase commitments attached to each deal. @elliott2014 predict that
+integration makes a first failure less likely, but when it does occur, a cascade is more likely, additionally predicting that cascades are largest at intermediate integration. The
+cascades in our runs fit that prediction. In our model, however, firms reached
+that range through their own investments, so how long and how heavily they
+invested determined how integrated the network was when demand fell.
+
+Each setting was run once, so the results show how the model behaves in
+particular runs. Repeating every setting over many seeds would estimate how
+often each outcome occurs. Circularity is also small by construction. Because k
+is at most 1, a commitment can be no larger than the investment, and commitment
+payments add to the seller's cash without counting as revenue. In the deals
+among AI firms that the @imf2026 counts, commitments exceed the equity
+investment.
+Letting commitments in the model do the same, and count as revenue, would test
+whether circularity matters at that scale. Writing down the assets of failed
+firms and adding debt would make the path after the shock interpretable and
+bring the model's ties closer to those among AI firms.
