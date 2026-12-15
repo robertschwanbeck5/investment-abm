@@ -23,7 +23,7 @@ Verification checks that the code does what the Model section describes. Validat
 
 ## Sensitivity and Extreme Conditions
 
-Two further tests vary the failure threshold and the size of the shock in the baseline run, with seed 42 and the other settings at their defaults. Where the threshold is not varied, it is 0.90, as in the paper. A stricter threshold or a larger shock never fails fewer firms (@tbl-threshold and @tbl-shock-size).
+Two further tests vary the failure threshold and the size of the shock in the baseline run, with seed 42 and the other settings at their defaults, including a failure threshold of 0.90 where the threshold is not varied. A stricter threshold or a larger shock never fails fewer firms (@tbl-threshold and @tbl-shock-size).
 
 | Failure threshold | 0.50 | 0.60 | 0.70 | 0.80 | 0.85 | 0.90 | 0.95 | 1.00 |
 |---|---|---|---|---|---|---|---|---|
