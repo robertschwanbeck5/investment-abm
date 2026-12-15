@@ -279,7 +279,7 @@ model_params = {
 }
 
 page = SolaraViz(
-    Economy(seed=42, threshold=model_params["threshold"].value),
+    Economy(seed=42),
     components=[
         (RunStatus, 0),
         (Network, 0),

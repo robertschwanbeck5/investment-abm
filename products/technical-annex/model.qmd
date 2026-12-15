@@ -214,7 +214,7 @@ The starting parameters of firms and assets are calibrated to the quarterly reve
 | | Whether targets are chosen in proportion to book value | `invest_by_value` | `True` | Assumption |
 | $\delta$ | Share of revenue that each shocked asset loses | `shock_size` | 0.8 | Assumption |
 | $h$ | Share of assets that the shock hits | `shock_share` | 0.3 | Assumption |
-| $\theta$ | Failure threshold, as a share of market value before the shock | `threshold` | 0.8 | Assumption |
+| $\theta$ | Failure threshold, as a share of market value before the shock | `threshold` | 0.90 | Assumption |
 | | Seed of the random number generators | `seed` | `None` | |
 | $\bar{R}_0$ | Mean initial revenue of an asset per step | `MEAN_REVENUE` | 74 | Calibrated |
 | $s_R$ | Standard deviation of initial log revenue across assets | `REVENUE_SPREAD` | 1.0 | Calibrated |
