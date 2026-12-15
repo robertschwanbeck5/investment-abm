@@ -177,7 +177,7 @@ The shock cuts end-user revenue by `shock_size` (default 0.8) for a random
 `shock_share` (default 0.3) of firms. Failure thresholds and costs are set from
 values just before the shock, following EGJ's simulations:
 
-- A firm fails when its market value falls below `threshold` (default 0.8)
+- A firm fails when its market value falls below `threshold` (default 0.9)
   times its pre-shock market value: its threshold value.
 - A firm that fails loses its threshold value (`b` above; EGJ's β = v̲).
   Market value counts no stake twice, so the cost depends only on the firm
