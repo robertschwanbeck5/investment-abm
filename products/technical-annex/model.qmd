@@ -41,13 +41,15 @@ An asset is indexed by $a = 1, \dots, n$, and it corresponds to a primitive asse
 
 The economy links its agents through three directed graphs, implemented with NetworkX. @tbl-model-networks describes them. The asset ownership graph records which firms hold which assets. The other two graphs record the two halves of a circular deal: the ownership graph records equity stakes, and the commitments graph records purchase commitments. A stake from firm $i$ in firm $j$, together with a commitment from firm $j$ to buy from firm $i$, forms a circular deal. Under the current investment rule, a firm commits to buy only from a firm that has invested in it, so every commitment edge has a matching ownership edge in the opposite direction.
 
+::: {#tbl-model-networks apa-note="$D_{ia}$ is the fraction of asset $a$ held by firm $i$. $C_{ij}$ is the fraction of firm $j$ held by firm $i$. $O_{ij}$ is the amount that firm $j$ still owes firm $i$ under its purchase commitments. The economy builds $C$ with `Economy.cross_holdings` and $O$ with `Economy.owed` each time it values the firms."}
 | Graph | Nodes | Edge | Edge attributes | Matrix |
 |---|---|---|---|---|
 | `asset_ownership` (directed graph) | Firms and assets | Firm to asset | `shares` | $D$, asset holdings |
 | `ownership` (directed graph) | Firms | Investor to investee | `shares` | $C$, cross-holdings |
 | `commitments` (directed multigraph) | Firms | Buyer to seller | `per_step`, `steps_left` | $O$, amounts still owed |
 
-: Networks of the Economy {#tbl-model-networks apa-note="$D_{ia}$ is the fraction of asset $a$ held by firm $i$. $C_{ij}$ is the fraction of firm $j$ held by firm $i$. $O_{ij}$ is the amount that firm $j$ still owes firm $i$ under its purchase commitments. The economy builds $C$ with `Economy.cross_holdings` and $O$ with `Economy.owed` each time it values the firms."}
+Networks of the Economy
+:::
 
 An ownership edge appears at a firm's first investment in another firm and grows with each later investment. Firms never sell stakes, so an ownership edge is never removed. Each investment with $k > 0$ adds one commitment edge. The edge is removed once the commitment has been paid in full or once the buyer has failed. One pair of firms can have several commitments at the same time, so the commitments graph is a multigraph.
 

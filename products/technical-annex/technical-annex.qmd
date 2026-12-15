@@ -40,6 +40,8 @@ format:
     include-in-header:
       text: |
         \usepackage{changepage}
+  apaquarto-docx:
+    documentmode: stu
 execute:
   echo: false
   warning: false
