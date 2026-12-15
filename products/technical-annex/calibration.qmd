@@ -1,7 +1,11 @@
 # Initialization {#apx-initialization}
 
-[Placeholder: Describe the remaining initial conditions: the number of firms
-and each firm's initial holding of all shares of one asset.]
+The economy starts with ten firms, $F_0$ to $F_9$, and ten assets. Firm $F_i$
+owns all $N_k$ shares of asset $i$ and no shares of any other firm, so at
+step 0 there are no stakes and no purchase commitments, and each firm's book
+value equals its market value. Each firm starts with the same cash, $C_0$,
+and the initial revenues of the assets are drawn as described below
+(@eq-model-initial-revenue).
 
 Each firm issues 100 shares (`FIRM_SHARES` in `model.py`), all held by
 outside investors at the start. As
@@ -10,7 +14,7 @@ share price but not the value of any holding.
 
 ## Calibration
 
-We calibrate the asset parameters in @tbl-asset and the firms' starting cash
+We calibrate the asset parameters in @tbl-model-parameters and the firms' starting cash
 to the public firms in recent
 circular investment deals among artificial intelligence (AI) firms: Nvidia,
 Microsoft, Oracle, AMD, Broadcom, Amazon, Alphabet, and Meta. Their quarterly
@@ -70,7 +74,7 @@ distributed, with a standard deviation of 1.
 
 ### Revenue Multiple
 
-An asset is worth $M_k$ times its revenue per quarter (@eq-share-price). We
+An asset is worth $M_k$ times its revenue per quarter (@eq-model-asset-value). We
 calibrate $M_k$ to market valuations through the ratio of enterprise value to
 annual revenue. In January 2026, this ratio was 15.70 for U.S. semiconductor
 firms and 11.41 for system and application software firms
@@ -101,7 +105,7 @@ industry rate of 0.015 per quarter assumed by @schwartz2000.
 We estimate $g_k$ and $\sigma_k$ from each firm's quarterly revenue over the
 five years to September 2026, which gives 20 quarterly growth rates per firm.
 Quarterly revenue is seasonal: without adjustment, the median firm's quarterly
-log growth has a standard deviation of 0.087. We therefore apply @eq-calib
+log growth has a standard deviation of 0.087. We therefore estimate the parameters of @eq-model-gbm
 after subtracting each fiscal quarter's mean log growth. As a check, we also
 apply it to annual log growth, $\ln(R_t / R_{t-4})$, converted to quarterly
 values as described in the Method section; an annual unit of time smooths
