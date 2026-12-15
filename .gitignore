@@ -25,6 +25,7 @@ __pycache__/
 # Documents
 *.docx
 *.pdf
+!**/_extensions/**/*.docx
 
 # Experiment results
 results/
